@@ -1,6 +1,12 @@
 
 import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabaseClient'
 
+const BUCKET = 'course-materials'
+const MAX_FILE_SIZE = 20 * 1024 * 1024
+const OWNER_KEY = 'acadova-data-owner'
+
+// ---------- OLD BROWSER STORAGE (only used to move old files to the cloud) ----------
 const DB_NAME = 'acadova-materials'
 const STORE_NAME = 'materials'
 
@@ -22,7 +28,7 @@ const openDatabase = () =>
     request.onerror = () => reject(request.error)
   })
 
-const getAllItems = async () => {
+const getLocalItems = async () => {
   const db = await openDatabase()
 
   return new Promise((resolve, reject) => {
@@ -36,27 +42,7 @@ const getAllItems = async () => {
   })
 }
 
-const saveItem = async item => {
-  const db = await openDatabase()
-
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, 'readwrite')
-
-    transaction.objectStore(STORE_NAME).put(item)
-
-    transaction.oncomplete = () => {
-      db.close()
-      resolve()
-    }
-
-    transaction.onerror = () => {
-      db.close()
-      reject(transaction.error)
-    }
-  })
-}
-
-const removeItem = async id => {
+const removeLocalItem = async id => {
   const db = await openDatabase()
 
   return new Promise((resolve, reject) => {
@@ -76,6 +62,111 @@ const removeItem = async id => {
   })
 }
 
+// ---------- CLOUD (Supabase table + private storage bucket) ----------
+const getUserId = async () => {
+  const { data } = await supabase.auth.getSession()
+  const id = data.session?.user?.id
+
+  if (!id) throw new Error('Not logged in')
+
+  return id
+}
+
+const fromRow = row => ({
+  id: row.id,
+  courseId: row.course_id,
+  parentId: row.parent_id,
+  type: row.type,
+  name: row.name,
+  storagePath: row.storage_path,
+  fileType: row.file_type,
+  size: Number(row.size) || 0,
+  createdAt: row.created_at,
+})
+
+const fetchItems = async courseId => {
+  const { data, error } = await supabase
+    .from('course_materials')
+    .select('*')
+    .eq('course_id', courseId)
+    .order('created_at', { ascending: true })
+
+  if (error) throw error
+
+  return (data || []).map(fromRow)
+}
+
+// Moves files that were saved earlier in this browser into the cloud, once.
+const migrateLocalItems = async (courseId, userId) => {
+  // Only the account that owns this browser's local data may import it.
+  if (localStorage.getItem(OWNER_KEY) !== userId) return
+
+  let local = []
+
+  try {
+    local = (await getLocalItems()).filter(item => item.courseId === courseId)
+  } catch {
+    return
+  }
+
+  if (!local.length) return
+
+  const { data: existing, error: existingError } = await supabase
+    .from('course_materials')
+    .select('id')
+    .eq('course_id', courseId)
+
+  if (existingError) return
+
+  const existingIds = new Set((existing || []).map(row => row.id))
+
+  for (const item of local) {
+    if (!existingIds.has(item.id)) {
+      let storagePath = null
+
+      if (item.type === 'file') {
+        if (!item.blob || item.size > MAX_FILE_SIZE) continue
+
+        storagePath = `${userId}/${item.id}`
+
+        const { error: uploadError } = await supabase.storage
+          .from(BUCKET)
+          .upload(storagePath, item.blob, {
+            contentType: item.fileType || 'application/octet-stream',
+            upsert: true,
+          })
+
+        if (uploadError) continue
+      }
+
+      const { error: insertError } = await supabase
+        .from('course_materials')
+        .insert({
+          user_id: userId,
+          id: item.id,
+          course_id: courseId,
+          parent_id: item.parentId || null,
+          type: item.type,
+          name: item.name,
+          storage_path: storagePath,
+          file_type: item.fileType || null,
+          size: item.size || 0,
+          created_at: new Date(item.createdAt || Date.now()).toISOString(),
+        })
+
+      if (insertError) {
+        if (storagePath) {
+          await supabase.storage.from(BUCKET).remove([storagePath])
+        }
+        continue
+      }
+    }
+
+    // Safe in the cloud now: remove the old browser copy.
+    await removeLocalItem(item.id)
+  }
+}
+
 function CourseMaterials({ course, theme, onBack }) {
   const dark = theme === 'dark'
 
@@ -84,6 +175,7 @@ function CourseMaterials({ course, theme, onBack }) {
   const [folderName, setFolderName] = useState('')
   const [showFolderInput, setShowFolderInput] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
   const styles = dark
@@ -104,24 +196,30 @@ function CourseMaterials({ course, theme, onBack }) {
         button: 'bg-[#263746] text-white hover:bg-[#3A5267]',
       }
 
-  const refreshItems = async () => {
+  const refreshItems = async (migrate = false) => {
     try {
       setLoading(true)
-      const allItems = await getAllItems()
+      const userId = await getUserId()
 
-      setItems(
-        allItems.filter(item => item.courseId === course.id)
-      )
+      if (migrate) {
+        try {
+          await migrateLocalItems(course.id, userId)
+        } catch (migrationError) {
+          console.error('Material migration failed:', migrationError)
+        }
+      }
+
+      setItems(await fetchItems(course.id))
       setError('')
     } catch {
-      setError('Unable to load course materials.')
+      setError('Unable to load course materials. Check your internet connection.')
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    refreshItems()
+    refreshItems(true)
   }, [course.id])
 
   const visibleItems = items.filter(
@@ -151,14 +249,20 @@ function CourseMaterials({ course, theme, onBack }) {
     }
 
     try {
-      await saveItem({
-        id: crypto.randomUUID(),
-        courseId: course.id,
-        parentId: currentFolder?.id || null,
-        type: 'folder',
-        name,
-        createdAt: Date.now(),
-      })
+      const userId = await getUserId()
+
+      const { error: insertError } = await supabase
+        .from('course_materials')
+        .insert({
+          user_id: userId,
+          id: crypto.randomUUID(),
+          course_id: course.id,
+          parent_id: currentFolder?.id || null,
+          type: 'folder',
+          name,
+        })
+
+      if (insertError) throw insertError
 
       setFolderName('')
       setShowFolderInput(false)
@@ -169,31 +273,69 @@ function CourseMaterials({ course, theme, onBack }) {
   }
 
   const uploadFiles = async event => {
-    const selectedFiles = Array.from(event.target.files || [])
+    const input = event.target
+    const selectedFiles = Array.from(input.files || [])
 
     if (!selectedFiles.length) return
 
+    setUploading(true)
+    setError('')
+
     try {
+      const userId = await getUserId()
+      const failed = []
+
       for (const file of selectedFiles) {
-        await saveItem({
-          id: crypto.randomUUID(),
-          courseId: course.id,
-          parentId: currentFolder?.id || null,
-          type: 'file',
-          name: file.name,
-          blob: file,
-          fileType: file.type,
-          size: file.size,
-          createdAt: Date.now(),
-        })
+        if (file.size > MAX_FILE_SIZE) {
+          failed.push(`${file.name} (over 20 MB)`)
+          continue
+        }
+
+        const id = crypto.randomUUID()
+        const storagePath = `${userId}/${id}`
+
+        const { error: uploadError } = await supabase.storage
+          .from(BUCKET)
+          .upload(storagePath, file, {
+            contentType: file.type || 'application/octet-stream',
+          })
+
+        if (uploadError) {
+          failed.push(file.name)
+          continue
+        }
+
+        const { error: insertError } = await supabase
+          .from('course_materials')
+          .insert({
+            user_id: userId,
+            id,
+            course_id: course.id,
+            parent_id: currentFolder?.id || null,
+            type: 'file',
+            name: file.name,
+            storage_path: storagePath,
+            file_type: file.type || null,
+            size: file.size,
+          })
+
+        if (insertError) {
+          await supabase.storage.from(BUCKET).remove([storagePath])
+          failed.push(file.name)
+        }
       }
 
-      await refreshItems()
-    } catch {
-      setError('Upload failed. Your browser storage may be full.')
-    }
+      if (failed.length) {
+        setError(`Could not upload: ${failed.join(', ')}`)
+      }
 
-    event.target.value = ''
+      setItems(await fetchItems(course.id))
+    } catch {
+      setError('Upload failed. Check your internet connection and try again.')
+    } finally {
+      setUploading(false)
+      input.value = ''
+    }
   }
 
   const renameItem = async item => {
@@ -218,10 +360,12 @@ function CourseMaterials({ course, theme, onBack }) {
     }
 
     try {
-      await saveItem({
-        ...item,
-        name: cleanName,
-      })
+      const { error: updateError } = await supabase
+        .from('course_materials')
+        .update({ name: cleanName })
+        .eq('id', item.id)
+
+      if (updateError) throw updateError
 
       await refreshItems()
     } catch {
@@ -255,8 +399,24 @@ function CourseMaterials({ course, theme, onBack }) {
         collectChildren(item.id)
       }
 
-      for (const id of idsToDelete) {
-        await removeItem(id)
+      const filePaths = items
+        .filter(
+          other =>
+            idsToDelete.includes(other.id) &&
+            other.type === 'file' &&
+            other.storagePath
+        )
+        .map(other => other.storagePath)
+
+      const { error: deleteError } = await supabase
+        .from('course_materials')
+        .delete()
+        .in('id', idsToDelete)
+
+      if (deleteError) throw deleteError
+
+      if (filePaths.length) {
+        await supabase.storage.from(BUCKET).remove(filePaths)
       }
 
       await refreshItems()
@@ -265,28 +425,48 @@ function CourseMaterials({ course, theme, onBack }) {
     }
   }
 
-  const openFile = item => {
-    if (!item.blob) return
+  const openFile = async item => {
+    if (!item.storagePath) return
 
-    const url = URL.createObjectURL(item.blob)
-    window.open(url, '_blank', 'noopener,noreferrer')
+    // Open the tab right away so mobile browsers do not block it.
+    const tab = window.open('', '_blank')
 
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    const { data, error: urlError } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrl(item.storagePath, 120)
+
+    if (urlError || !data?.signedUrl) {
+      if (tab) tab.close()
+      setError('Could not open this file.')
+      return
+    }
+
+    if (tab) {
+      tab.opener = null
+      tab.location.href = data.signedUrl
+    } else {
+      window.location.href = data.signedUrl
+    }
   }
 
-  const downloadFile = item => {
-    if (!item.blob) return
+  const downloadFile = async item => {
+    if (!item.storagePath) return
 
-    const url = URL.createObjectURL(item.blob)
+    const { data, error: urlError } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrl(item.storagePath, 120, { download: item.name })
+
+    if (urlError || !data?.signedUrl) {
+      setError('Could not download this file.')
+      return
+    }
+
     const link = document.createElement('a')
-
-    link.href = url
+    link.href = data.signedUrl
     link.download = item.name
     document.body.appendChild(link)
     link.click()
     link.remove()
-
-    URL.revokeObjectURL(url)
   }
 
   const formatSize = size => {
@@ -334,7 +514,7 @@ function CourseMaterials({ course, theme, onBack }) {
           <label
             className={`cursor-pointer rounded-xl border px-4 py-3 text-sm font-semibold ${styles.card}`}
           >
-            + Upload Documents
+            {uploading ? 'Uploading...' : '+ Upload Documents'}
 
             <input
               type="file"
