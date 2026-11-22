@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 const getToday = () => {
   const date = new Date()
@@ -13,6 +13,7 @@ function LectureLog({
   onBack,
   theme,
   onToggleTheme,
+  selectedClass,
   topics = [],
   onAddTopic,
   onToggleTopicStatus,
@@ -27,6 +28,20 @@ function LectureLog({
   const dark = theme === 'dark'
 
   const [showAddCourse, setShowAddCourse] = useState(false)
+
+  // QUICK ADD: opened from a class on the Dashboard (course + today's date preselected)
+  const quickCourse =
+    selectedClass &&
+    typeof selectedClass.id === 'string' &&
+    typeof selectedClass.name === 'string'
+      ? courses.find(course => course.id === selectedClass.id) || selectedClass
+      : null
+
+  const [quickOpen, setQuickOpen] = useState(Boolean(quickCourse))
+  const [quickDate, setQuickDate] = useState(getToday)
+  const [quickTopic, setQuickTopic] = useState('')
+  const [quickMessage, setQuickMessage] = useState('')
+  const quickInputRef = useRef(null)
 
   const [newCourseName, setNewCourseName] = useState('')
   const [newCourseCode, setNewCourseCode] = useState('')
@@ -119,6 +134,27 @@ function LectureLog({
     alert('Topic added successfully!')
   }
 
+  const handleQuickAdd = () => {
+    if (!quickCourse) return
+
+    if (!quickDate || !quickTopic.trim()) {
+      setQuickMessage('Enter the topic name first.')
+      return
+    }
+
+    onAddTopic({
+      courseId: quickCourse.id,
+      date: quickDate,
+      course: quickCourse.name,
+      code: quickCourse.code,
+      topic: quickTopic.trim(),
+    })
+
+    setQuickTopic('')
+    setQuickMessage('Topic added. You can add another one.')
+    quickInputRef.current?.focus()
+  }
+
   const handleSaveEditedTopic = () => {
     if (!editTopicText.trim() || !editTopicDate) {
       alert('Please enter topic name and date.')
@@ -166,6 +202,88 @@ function LectureLog({
           {dark ? '☀ Light Mode' : '☾ Dark Mode'}
         </button>
       </header>
+
+      {/* QUICK ADD TOPIC (from a Dashboard class) */}
+      {quickCourse && quickOpen && (
+        <section className={`mt-8 rounded-2xl border p-6 ${styles.card} ${styles.border}`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className={`text-xs font-semibold tracking-widest ${styles.accent}`}>
+                ADD TOPIC FOR THIS CLASS
+              </p>
+
+              <h2 className="mt-2 text-lg font-semibold">
+                {quickCourse.code ? `${quickCourse.code} — ` : ''}
+                {quickCourse.name}
+              </h2>
+
+              {selectedClass?.startTime && (
+                <p className={`mt-1 text-sm ${styles.muted}`}>
+                  {selectedClass.slot} · {selectedClass.startTime} – {selectedClass.endTime}
+                </p>
+              )}
+            </div>
+
+            <button
+              onClick={() => setQuickOpen(false)}
+              className={`rounded-xl border px-4 py-2 text-sm ${styles.border}`}
+            >
+              Close
+            </button>
+          </div>
+
+          <label className={`mt-5 block text-sm ${styles.muted}`}>
+            Class Date
+          </label>
+
+          <input
+            type="date"
+            value={quickDate}
+            onChange={e => setQuickDate(e.target.value)}
+            className={`mt-2 w-full rounded-xl border p-3 ${styles.input}`}
+          />
+
+          <label className={`mt-4 block text-sm ${styles.muted}`}>
+            Topic Name
+          </label>
+
+          <input
+            ref={quickInputRef}
+            autoFocus
+            type="text"
+            value={quickTopic}
+            onChange={e => {
+              setQuickTopic(e.target.value)
+              setQuickMessage('')
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') handleQuickAdd()
+            }}
+            placeholder="Enter the topic covered..."
+            className={`mt-2 w-full rounded-xl border p-3 ${styles.input}`}
+          />
+
+          {quickMessage && (
+            <p className={`mt-3 text-sm ${styles.accent}`}>{quickMessage}</p>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              onClick={handleQuickAdd}
+              className={`rounded-xl px-5 py-2 text-sm font-semibold ${styles.button}`}
+            >
+              Save Topic
+            </button>
+
+            <button
+              onClick={onBack}
+              className={`rounded-xl border px-5 py-2 text-sm ${styles.border}`}
+            >
+              Done, back to Dashboard
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* COURSE MANAGEMENT */}
       <section className={`mt-8 rounded-2xl border p-6 ${styles.card} ${styles.border}`}>

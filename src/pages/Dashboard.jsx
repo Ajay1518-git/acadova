@@ -243,7 +243,14 @@ const todayClasses = academicCourses
         </h4>
 
         <p className={`mt-1 text-xs ${styles.muted}`}>
-          {course.slot} · {course.startTime} – {course.endTime}
+          {[
+            course.slot,
+            `${course.startTime} – ${course.endTime}`,
+            course.room ? `Room ${course.room}` : '',
+            course.venue,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </div>
 

@@ -22,6 +22,8 @@ const buildCourseRows = (userId, academic, manual) =>
       code: course.code || '',
       name: course.name || '',
       slots: Array.isArray(course.slots) ? course.slots : [],
+      room: course.room || '',
+      venue: course.venue || '',
       position: index,
     })),
     ...manual.map((course, index) => ({
@@ -31,6 +33,8 @@ const buildCourseRows = (userId, academic, manual) =>
       code: course.code || '',
       name: course.name || '',
       slots: [],
+      room: '',
+      venue: '',
       position: index,
     })),
   ])
@@ -112,7 +116,14 @@ export default function useCloudSync({
         // Cloud is the source of truth.
         const academic = courseRows
           .filter(row => row.kind === 'academic')
-          .map(row => ({ id: row.id, code: row.code, name: row.name, slots: row.slots || [] }))
+          .map(row => ({
+            id: row.id,
+            code: row.code,
+            name: row.name,
+            slots: row.slots || [],
+            room: row.room || '',
+            venue: row.venue || '',
+          }))
         const manual = courseRows
           .filter(row => row.kind === 'manual')
           .map(row => ({ id: row.id, name: row.name, code: row.code }))

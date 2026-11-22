@@ -13,6 +13,8 @@ function CourseSetup({
  
   const [courseCode, setCourseCode] = useState('')
   const [slotInput, setSlotInput] = useState('')
+  const [room, setRoom] = useState('')
+  const [venue, setVenue] = useState('')
   const [courses, setCourses] = useState(initialCourses)
   const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState('')
@@ -53,6 +55,8 @@ const matchingCourses = searchQuery
   const resetForm = () => {
     setCourseCode('')
     setSlotInput('')
+    setRoom('')
+    setVenue('')
     setEditingId(null)
     setError('')
     setClashes([])
@@ -138,6 +142,8 @@ const matchingCourses = searchQuery
                 code: normalizedCode,
                 name: courseName,
                 slots: result.slots,
+                room: room.trim(),
+                venue: venue.trim(),
               }
             : course
         )
@@ -151,6 +157,8 @@ const matchingCourses = searchQuery
           code: normalizedCode,
           name: courseName,
           slots: result.slots,
+          room: room.trim(),
+          venue: venue.trim(),
         },
       ])
     }
@@ -163,6 +171,8 @@ const matchingCourses = searchQuery
     setEditingId(course.id)
     setCourseCode(course.code)
     setSlotInput(course.slots.join('+'))
+    setRoom(course.room || '')
+    setVenue(course.venue || '')
     setError('')
     setClashes([])
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -291,6 +301,34 @@ const matchingCourses = searchQuery
             Lowercase input will automatically become uppercase.
           </p>
 
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium">
+                Room No (optional)
+              </label>
+
+              <input
+                value={room}
+                onChange={event => setRoom(event.target.value)}
+                placeholder="Example: 304"
+                className={`mt-2 w-full rounded-xl border p-3 outline-none ${styles.input}`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium">
+                Venue / Building (optional)
+              </label>
+
+              <input
+                value={venue}
+                onChange={event => setVenue(event.target.value)}
+                placeholder="Example: AB1"
+                className={`mt-2 w-full rounded-xl border p-3 outline-none ${styles.input}`}
+              />
+            </div>
+          </div>
+
           {/* ERROR MESSAGE */}
           {error && (
             <div className="mt-4 rounded-xl border border-red-400/40 bg-red-500/10 p-3">
@@ -370,6 +408,17 @@ const matchingCourses = searchQuery
                       <p className={`mt-1 text-sm ${styles.muted}`}>
                         {course.name}
                       </p>
+
+                      {(course.room || course.venue) && (
+                        <p className={`mt-2 text-sm ${styles.muted}`}>
+                          {[
+                            course.room ? `Room ${course.room}` : '',
+                            course.venue,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
 
                       <p className="mt-2 text-sm">
                         Reserved Slots:
