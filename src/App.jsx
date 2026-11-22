@@ -1,18 +1,559 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Dashboard from './pages/Dashboard'
 import LectureLog from './pages/LectureLog'
+import StudyMode from './pages/StudyMode'
+import TimetableUpload from './components/TimetableUploadComponent.jsx'
+import CourseSetup from './components/CourseSetup'
+import CourseMaterials from './components/CourseMaterials'
+import useAuth from './hooks/useAuth'
+import useCloudSync from './hooks/useCloudSync'
+import CloudStatusScreen from './components/CloudStatusScreen'
+import SyncBadge from './components/SyncBadge'
+import Settings from './pages/Settings'
+import AuthScreens from './components/auth/AuthScreens'
+import ConfigMissing from './components/auth/ConfigMissing'
+import { isSupabaseConfigured } from './lib/supabaseClient'
+
+function AppContent({ user, onLogout }) {
+  const [currentPage, setCurrentPage] = useState('dashboard')
+
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem('acadova-theme') || 'light'
+  })
+
+  const [selectedClass, setSelectedClass] = useState(null)
+  const [selectedMaterialCourse, setSelectedMaterialCourse] = useState(null)
+
+  // LECTURE TOPICS
+  const [lectureTopics, setLectureTopics] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('acadova-lecture-topics')) || []
+    } catch {
+      return []
+    }
+  })
+
+  // MANUAL COURSES FOR LECTURE LOG
+  const [manualCourses, setManualCourses] = useState(() => {
+    try {
+      const savedCourses = localStorage.getItem('acadova-courses')
+
+      if (savedCourses) {
+        return JSON.parse(savedCourses)
+      }
+
+      const savedTopics =
+        JSON.parse(localStorage.getItem('acadova-lecture-topics')) || []
+
+      return savedTopics.reduce((courses, topic) => {
+        const exists = courses.some(
+          course =>
+            course.code === topic.code &&
+            course.name === topic.course
+        )
+
+        if (!exists && topic.course) {
+          courses.push({
+            id: `${topic.code}-${topic.course}`,
+            name: topic.course,
+            code: topic.code || '',
+          })
+        }
+
+        return courses
+      }, [])
+    } catch {
+      return []
+    }
+  })
+
+  // ACADEMIC COURSES WITH RESERVED SLOTS
+  const [academicCourses, setAcademicCourses] = useState(() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem('acadova-academic-courses')
+      ) || []
+    } catch {
+      return []
+    }
+  })
+
+  // OLD TIMETABLE DATA
+  const [timetable, setTimetable] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('acadova-timetable')) || []
+    } catch {
+      return []
+    }
+  })
+
+  // CLOUD SYNC (Supabase): loads this user's data and saves every change
+  const cloud = useCloudSync({
+    user,
+    academicCourses,
+    setAcademicCourses,
+    manualCourses,
+    setManualCourses,
+    lectureTopics,
+    setLectureTopics,
+    timetable,
+    setTimetable,
+  })
+
+  // SAVE THEME
+  useEffect(() => {
+    localStorage.setItem('acadova-theme', theme)
+  }, [theme])
+
+  // SAVE LECTURE TOPICS
+  useEffect(() => {
+    localStorage.setItem(
+      'acadova-lecture-topics',
+      JSON.stringify(lectureTopics)
+    )
+  }, [lectureTopics])
+
+  // SAVE MANUAL COURSES
+  useEffect(() => {
+    localStorage.setItem(
+      'acadova-courses',
+      JSON.stringify(manualCourses)
+    )
+  }, [manualCourses])
+
+  // SAVE ACADEMIC COURSES
+  useEffect(() => {
+    localStorage.setItem(
+      'acadova-academic-courses',
+      JSON.stringify(academicCourses)
+    )
+  }, [academicCourses])
+
+  // SAVE OLD TIMETABLE
+  useEffect(() => {
+    localStorage.setItem(
+      'acadova-timetable',
+      JSON.stringify(timetable)
+    )
+  }, [timetable])
+
+  const toggleTheme = () => {
+    setTheme(current =>
+      current === 'light' ? 'dark' : 'light'
+    )
+  }
+
+  // SAVE ACADEMIC COURSES
+  const handleSaveAcademicCourses = courses => {
+    // Remove old timetable courses from manual list.
+    // This prevents deleted timetable courses from reappearing.
+    setManualCourses(current =>
+      current.filter(manualCourse => {
+        const matchesOldCourse = academicCourses.some(
+          academicCourse =>
+            (
+              academicCourse.code &&
+              manualCourse.code &&
+              academicCourse.code.toUpperCase() ===
+                manualCourse.code.toUpperCase()
+            ) ||
+            academicCourse.name.trim().toLowerCase() ===
+              manualCourse.name.trim().toLowerCase()
+        )
+
+        const matchesNewCourse = courses.some(
+          academicCourse =>
+            (
+              academicCourse.code &&
+              manualCourse.code &&
+              academicCourse.code.toUpperCase() ===
+                manualCourse.code.toUpperCase()
+            ) ||
+            academicCourse.name.trim().toLowerCase() ===
+              manualCourse.name.trim().toLowerCase()
+        )
+
+        return !matchesOldCourse && !matchesNewCourse
+      })
+    )
+
+    setAcademicCourses(courses)
+    setCurrentPage('dashboard')
+  }
+
+  // COMBINE TIMETABLE AND MANUAL COURSES
+  const lectureLogCourses = [
+    ...academicCourses,
+    ...manualCourses.filter(manualCourse =>
+      !academicCourses.some(academicCourse =>
+        (
+          academicCourse.code &&
+          manualCourse.code &&
+          academicCourse.code.toUpperCase() ===
+            manualCourse.code.toUpperCase()
+        ) ||
+        academicCourse.name.trim().toLowerCase() ===
+          manualCourse.name.trim().toLowerCase()
+      )
+    ),
+  ]
+
+  // ADD COURSE
+  const handleAddCourse = ({ name, code }) => {
+    const cleanName = name.trim()
+    const cleanCode = code.trim().toUpperCase()
+
+    const existsInManual = manualCourses.some(
+      course =>
+        course.name.toLowerCase() === cleanName.toLowerCase()
+    )
+
+    const existsInAcademic = academicCourses.some(
+      course =>
+        (
+          cleanCode &&
+          course.code &&
+          course.code.toUpperCase() === cleanCode
+        ) ||
+        course.name.trim().toLowerCase() === cleanName.toLowerCase()
+    )
+
+    if (existsInManual || existsInAcademic) {
+      alert('This course already exists.')
+      return
+    }
+
+    setManualCourses(current => [
+      ...current,
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        name: cleanName,
+        code: cleanCode,
+      },
+    ])
+  }
+
+  // EDIT COURSE
+  const handleEditCourse = (id, updatedCourse) => {
+    const oldCourse = manualCourses.find(
+      course => course.id === id
+    )
+
+    const cleanName = updatedCourse.name.trim()
+    const cleanCode = updatedCourse.code.trim().toUpperCase()
+
+    if (!cleanName) {
+      alert('Course name cannot be empty.')
+      return
+    }
+
+    const exists = manualCourses.some(
+      course =>
+        course.id !== id &&
+        course.name.toLowerCase() === cleanName.toLowerCase()
+    )
+
+    const existsInAcademic = academicCourses.some(
+      course =>
+        (
+          cleanCode &&
+          course.code &&
+          course.code.toUpperCase() === cleanCode
+        ) ||
+        course.name.trim().toLowerCase() === cleanName.toLowerCase()
+    )
+
+    if (exists || existsInAcademic) {
+      alert('A course with this name or code already exists.')
+      return
+    }
+
+    if (oldCourse) {
+      setLectureTopics(current =>
+        current.map(topic => {
+          const matchesOldCourse =
+            topic.course === oldCourse.name &&
+            (topic.code || '') === (oldCourse.code || '')
+
+          if (
+            topic.courseId === id ||
+            (!topic.courseId && matchesOldCourse)
+          ) {
+            return { ...topic, courseId: id }
+          }
+
+          return topic
+        })
+      )
+    }
+
+    setManualCourses(current =>
+      current.map(course =>
+        course.id === id
+          ? {
+              ...course,
+              name: cleanName,
+              code: cleanCode,
+            }
+          : course
+      )
+    )
+  }
+
+  // DELETE COURSE AND ITS TOPICS
+  const handleDeleteCourse = id => {
+    const course = manualCourses.find(
+      item => item.id === id
+    )
+
+    if (!course) return
+
+    const confirmed = window.confirm(
+      `Delete ${course.name} and all its recorded topics? This cannot be undone.`
+    )
+
+    if (!confirmed) return
+
+    setManualCourses(current =>
+      current.filter(item => item.id !== id)
+    )
+
+    setLectureTopics(current =>
+      current.filter(topic => {
+        if (topic.courseId) {
+          return topic.courseId !== id
+        }
+
+        const belongsToCourse =
+          topic.course === course.name &&
+          (topic.code || '') === (course.code || '')
+
+        return !belongsToCourse
+      })
+    )
+  }
+
+  // ADD TOPIC
+  const handleAddTopic = ({
+    date,
+    courseId,
+    course,
+    code,
+    topic,
+  }) => {
+    const newTopic = {
+      id: `${Date.now()}-${Math.random()}`,
+      courseId,
+      date,
+      course,
+      code,
+      topic,
+      status: 'Pending',
+    }
+
+    setLectureTopics(current => [newTopic, ...current])
+  }
+
+  // TOGGLE TOPIC STATUS
+  const handleToggleTopicStatus = id => {
+    setLectureTopics(current =>
+      current.map(item =>
+        item.id === id
+          ? {
+              ...item,
+              status:
+                item.status === 'Completed'
+                  ? 'Pending'
+                  : 'Completed',
+            }
+          : item
+      )
+    )
+  }
+
+    // EDIT TOPIC
+  const handleEditTopic = (id, updatedData) => {
+    if (!updatedData.topic.trim()) {
+      alert('Topic name cannot be empty.')
+      return
+    }
+
+    setLectureTopics(current =>
+      current.map(item =>
+        item.id === id
+          ? {
+              ...item,
+              topic: updatedData.topic.trim(),
+              date: updatedData.date,
+            }
+          : item
+      )
+    )
+  }
+
+  // DELETE TOPIC
+  const handleDeleteTopic = id => {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this topic?'
+    )
+
+    if (!confirmed) return
+
+    setLectureTopics(current =>
+      current.filter(item => item.id !== id)
+    )
+  }
+
+  // SAVE OLD TIMETABLE
+  const handleSaveTimetable = schedule => {
+    setTimetable(schedule)
+  }
+
+  // IMAGE UPLOAD
+  const handleTimetableScan = file => {
+    alert(
+      `Timetable selected: ${file.name}\n\nAI scanning will be connected in the next step.`
+    )
+  }
+
+  // WAIT FOR CLOUD DATA BEFORE SHOWING ANY PAGE
+  if (cloud.status !== 'ready') {
+    return (
+      <CloudStatusScreen
+        status={cloud.status}
+        dark={theme === 'dark'}
+        onRetry={cloud.retry}
+        onLogout={onLogout}
+      />
+    )
+  }
+
+  // NEW COURSE SETUP
+  if (currentPage === 'course-setup') {
+    return (
+      <CourseSetup
+        theme={theme}
+        onBack={() => setCurrentPage('dashboard')}
+        onSaveCourses={handleSaveAcademicCourses}
+        initialCourses={academicCourses}
+      />
+    )
+  }
+
+  // OLD TIMETABLE PAGE
+  if (currentPage === 'timetable-upload') {
+    return (
+      <TimetableUpload
+        theme={theme}
+        onBack={() => setCurrentPage('dashboard')}
+        onScan={handleTimetableScan}
+        timetable={timetable}
+        onSaveTimetable={handleSaveTimetable}
+      />
+    )
+  }
+
+    // COURSE MATERIALS
+  if (currentPage === 'course-materials' && selectedMaterialCourse) {
+    return (
+      <CourseMaterials
+        course={selectedMaterialCourse}
+        theme={theme}
+        onBack={() => setCurrentPage('lecture-log')}
+      />
+    )
+  }
+  // LECTURE LOG
+  if (currentPage === 'lecture-log') {
+    return (
+      <LectureLog
+        onBack={() => setCurrentPage('dashboard')}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        selectedClass={selectedClass}
+        topics={lectureTopics}
+        onAddTopic={handleAddTopic}
+        onToggleTopicStatus={handleToggleTopicStatus}
+        onEditTopic={handleEditTopic}
+        onDeleteTopic={handleDeleteTopic}
+        courses={lectureLogCourses}
+        onAddCourse={handleAddCourse}
+        onEditCourse={handleEditCourse}
+        onDeleteCourse={handleDeleteCourse}
+        onOpenMaterials={course => {
+          setSelectedMaterialCourse(course)
+          setCurrentPage('course-materials')
+        }}
+      />
+    )
+  }
+
+  // SETTINGS
+  if (currentPage === 'settings') {
+    return (
+      <Settings
+        user={user}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onBack={() => setCurrentPage('dashboard')}
+        onLogout={onLogout}
+      />
+    )
+  }
+
+  // STUDY MODE
+  if (currentPage === 'study-mode') {
+    return (
+      <StudyMode
+        onBack={() => setCurrentPage('dashboard')}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        topics={lectureTopics}
+        onToggleTopicStatus={handleToggleTopicStatus}
+      />
+    )
+  }
+
+  // DASHBOARD
+  return (
+    <Dashboard
+      onOpenLectureLog={classItem => {
+        setSelectedClass(classItem || null)
+        setCurrentPage('lecture-log')
+      }}
+      onOpenStudyMode={() => setCurrentPage('study-mode')}
+      onOpenTimetableUpload={() => setCurrentPage('course-setup')}
+      onOpenSettings={() => setCurrentPage('settings')}
+      academicCourses={academicCourses}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+    />
+  )
+}
 
 function App() {
-  const [currentPage, setCurrentPage] = useState('dashboard')
+  const { session, loading, recovery, clearRecovery, signOut } = useAuth()
+
+  if (!isSupabaseConfigured) return <ConfigMissing />
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#EAF1F7] text-sm text-[#718497]">
+        Loading ACADOVA...
+      </div>
+    )
+  }
+
+  if (!session || recovery) {
+    return (
+      <AuthScreens recovery={recovery} onRecoveryDone={clearRecovery} />
+    )
+  }
 
   return (
     <>
-      {currentPage === 'dashboard' ? (
-        <Dashboard onOpenLectureLog={() => setCurrentPage('lecture-log')} />
-      ) : (
-        <LectureLog onBack={() => setCurrentPage('dashboard')} />
-      )}
+      <AppContent user={session.user} onLogout={signOut} />
+      <SyncBadge />
     </>
   )
 }
