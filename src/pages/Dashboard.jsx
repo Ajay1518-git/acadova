@@ -320,7 +320,7 @@ const todayClasses = academicCourses
         <section className="mt-8 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
 
           {/* TODAY'S CLASSES */}
-          <div className={`rounded-2xl border p-5 md:p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'xl:order-2' : 'xl:order-1'}`}>
+          <div className={`rounded-2xl border p-5 md:p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'order-2' : 'order-1'}`}>
 
             <div className="flex items-center justify-between gap-3">
 
@@ -397,7 +397,7 @@ const todayClasses = academicCourses
           </div>
 
           {/* FOCUS SPACE */}
-          <div className={`rounded-2xl border p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'xl:order-1' : 'xl:order-2'}`}>
+          <div className={`rounded-2xl border p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'order-1' : 'order-2'}`}>
 
             <p className={`text-sm ${styles.accent}`}>
               YOUR FOCUS SPACE
