@@ -4,6 +4,8 @@ import { slotDatabase } from '../../data/slotDatabase'
 
 function Dashboard({
   academicCourses = [],
+  lectureTopics = [],
+  onToggleTopicStatus,
   onOpenLectureLog,
   onOpenStudyMode,
   onOpenTimetableUpload,
@@ -47,6 +49,87 @@ const todayClasses = academicCourses
   )
   .filter(Boolean)
   .sort((a, b) => a.startTime.localeCompare(b.startTime))
+
+  // CLASS MODE / STUDY MODE
+  const MODE_KEY = 'acadova-mode-override'
+
+  const todayKey = `${clockTime.getFullYear()}-${String(
+    clockTime.getMonth() + 1
+  ).padStart(2, '0')}-${String(clockTime.getDate()).padStart(2, '0')}`
+
+  const nowTime = `${clockHours}:${clockMinutes}`
+  const isWeekend = today === 'Saturday' || today === 'Sunday'
+
+  const lastClassEnd = todayClasses.reduce(
+    (latest, item) => (item.endTime > latest ? item.endTime : latest),
+    ''
+  )
+
+  // Weekends, days without classes, and the time after the last class are Study Mode.
+  const autoMode =
+    isWeekend || todayClasses.length === 0 || nowTime >= lastClassEnd
+      ? 'study'
+      : 'class'
+
+  const [modeOverride, setModeOverride] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(MODE_KEY))
+    } catch {
+      return null
+    }
+  })
+
+  // A manual choice only lasts for the day it was made.
+  const mode =
+    modeOverride && modeOverride.date === todayKey
+      ? modeOverride.mode
+      : autoMode
+
+  const switchMode = nextMode => {
+    const value = { date: todayKey, mode: nextMode }
+    setModeOverride(value)
+
+    try {
+      localStorage.setItem(MODE_KEY, JSON.stringify(value))
+    } catch {
+      // storage unavailable: the choice just lasts until the page reloads
+    }
+  }
+
+  const classStatus = item => {
+    if (nowTime < item.startTime) return 'Upcoming'
+    if (nowTime >= item.endTime) return 'Done'
+    return 'Ongoing'
+  }
+
+  const ongoingClass = todayClasses.find(item => classStatus(item) === 'Ongoing')
+  const upcomingClass = todayClasses.find(item => classStatus(item) === 'Upcoming')
+
+  const classStatusText = ongoingClass
+    ? `In progress: ${ongoingClass.code} until ${ongoingClass.endTime}`
+    : upcomingClass
+      ? `Next class: ${upcomingClass.code} at ${upcomingClass.startTime}`
+      : 'All classes are over for today.'
+
+  // One entry per course taught today (a course can have several slots)
+  const todayCourses = []
+
+  todayClasses.forEach(item => {
+    if (!todayCourses.some(course => course.code === item.code)) {
+      todayCourses.push(item)
+    }
+  })
+
+  const topicsForCourse = course =>
+    lectureTopics.filter(
+      item =>
+        item.date === todayKey &&
+        (item.courseId === course.id || item.code === course.code)
+    )
+
+  const pendingCount = lectureTopics.filter(
+    item => item.status === 'Pending'
+  ).length
 
   const styles = dark
     ? {
@@ -190,12 +273,46 @@ const todayClasses = academicCourses
           </p>
 
           <h2 className="mt-1 text-2xl font-semibold">
-            Ready to make today count?
+            {mode === 'class'
+              ? "Ready for today's classes?"
+              : isWeekend
+                ? 'Weekend study time.'
+                : 'Classes are done. Time to study.'}
           </h2>
 
           <p className={`mt-2 text-sm ${styles.muted}`}>
-            Your progress starts with one focused session.
+            {mode === 'class'
+              ? classStatusText
+              : pendingCount > 0
+                ? `${pendingCount} pending topic${pendingCount === 1 ? '' : 's'} waiting for you.`
+                : 'No pending topics. Review something or take a break.'}
           </p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold tracking-wider ${
+                dark ? 'bg-[#29483D] text-[#A9E8CB]' : 'bg-[#3B5870] text-white'
+              }`}
+            >
+              {mode === 'class' ? 'CLASS MODE' : 'STUDY MODE'}
+            </span>
+
+            {mode === 'class' ? (
+              <button
+                onClick={() => switchMode('study')}
+                className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${styles.border} ${styles.card}`}
+              >
+                Classes Finished →
+              </button>
+            ) : todayClasses.length > 0 ? (
+              <button
+                onClick={() => switchMode('class')}
+                className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${styles.border} ${styles.card}`}
+              >
+                ← Back to Class Mode
+              </button>
+            ) : null}
+          </div>
 
         </section>
 
@@ -203,7 +320,7 @@ const todayClasses = academicCourses
         <section className="mt-8 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
 
           {/* TODAY'S CLASSES */}
-          <div className={`rounded-2xl border p-5 md:p-6 ${styles.card} ${styles.border}`}>
+          <div className={`rounded-2xl border p-5 md:p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'xl:order-2' : 'xl:order-1'}`}>
 
             <div className="flex items-center justify-between gap-3">
 
@@ -233,7 +350,7 @@ const todayClasses = academicCourses
     <button
       key={`${course.code}-${course.slot}`}
       onClick={() => onOpenLectureLog(course)}
-      className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition hover:-translate-y-1 ${styles.surface}`}
+      className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition hover:-translate-y-1 ${styles.surface} ${classStatus(course) === 'Done' ? 'opacity-60' : ''}`}
     >
       <div className="h-10 w-1 rounded-full bg-sky-500" />
 
@@ -254,9 +371,19 @@ const todayClasses = academicCourses
         </p>
       </div>
 
-      <span className={`text-xs ${styles.accent}`}>
-        Add Topics →
-      </span>
+      <div className="flex flex-col items-end gap-1">
+        <span
+          className={`text-[10px] font-semibold tracking-wider ${
+            classStatus(course) === 'Ongoing' ? styles.accent : styles.muted
+          }`}
+        >
+          {classStatus(course).toUpperCase()}
+        </span>
+
+        <span className={`text-xs ${styles.accent}`}>
+          Add Topics →
+        </span>
+      </div>
     </button>
   ))
 ) : (
@@ -270,7 +397,7 @@ const todayClasses = academicCourses
           </div>
 
           {/* FOCUS SPACE */}
-          <div className={`rounded-2xl border p-6 ${styles.card} ${styles.border}`}>
+          <div className={`rounded-2xl border p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'xl:order-1' : 'xl:order-2'}`}>
 
             <p className={`text-sm ${styles.accent}`}>
               YOUR FOCUS SPACE
@@ -284,12 +411,81 @@ const todayClasses = academicCourses
               Organize your pending topics and build a study routine that works for you.
             </p>
 
+            <p className="mt-4 text-sm font-semibold">
+              {pendingCount} pending topic{pendingCount === 1 ? '' : 's'}
+            </p>
+
             <button
               onClick={onOpenStudyMode}
               className={`mt-6 rounded-xl px-5 py-3 text-sm font-semibold transition ${styles.button}`}
             >
               Start Studying →
             </button>
+
+            {mode === 'study' && todayCourses.length > 0 && (
+              <div className="mt-8">
+                <p className={`text-xs font-semibold tracking-widest ${styles.muted}`}>
+                  TODAY&apos;S TOPICS
+                </p>
+
+                <div className="mt-4 space-y-4">
+                  {todayCourses.map(course => {
+                    const courseTopics = topicsForCourse(course)
+
+                    return (
+                      <div
+                        key={course.code}
+                        className={`rounded-xl border p-4 ${styles.surface}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-sm font-semibold">
+                            {course.code} — {course.name}
+                          </p>
+
+                          <button
+                            onClick={() => onOpenLectureLog(course)}
+                            className={`shrink-0 text-xs ${styles.accent}`}
+                          >
+                            + Add
+                          </button>
+                        </div>
+
+                        {courseTopics.length > 0 ? (
+                          <ul className="mt-3 space-y-2">
+                            {courseTopics.map(item => (
+                              <li key={item.id} className="flex items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  checked={item.status === 'Completed'}
+                                  onChange={() => onToggleTopicStatus?.(item.id)}
+                                  className={`h-4 w-4 shrink-0 cursor-pointer ${
+                                    dark ? 'accent-[#91D9BA]' : 'accent-[#263746]'
+                                  }`}
+                                />
+
+                                <span
+                                  className={`text-sm ${
+                                    item.status === 'Completed'
+                                      ? 'line-through opacity-60'
+                                      : ''
+                                  }`}
+                                >
+                                  {item.topic}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className={`mt-3 text-xs ${styles.muted}`}>
+                            No topics added for this class yet.
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
           </div>
 

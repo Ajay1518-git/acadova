@@ -524,6 +524,8 @@ function AppContent({ user, onLogout }) {
       onOpenStudyMode={() => setCurrentPage('study-mode')}
       onOpenTimetableUpload={() => setCurrentPage('course-setup')}
       onOpenSettings={() => setCurrentPage('settings')}
+      lectureTopics={lectureTopics}
+      onToggleTopicStatus={handleToggleTopicStatus}
       academicCourses={academicCourses}
       theme={theme}
       onToggleTheme={toggleTheme}
