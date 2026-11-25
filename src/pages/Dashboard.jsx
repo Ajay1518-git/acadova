@@ -100,7 +100,7 @@ function Dashboard({
   }
 
   const beforeClasses = hasClassesToday && nowSeconds < classModeStartSec
-  const breakSecondsLeft = Math.max(0, breakEndSec - nowSeconds)
+      const breakSecondsLeft = Math.max(0, breakEndSec - nowSeconds)
 
   const [modeOverride, setModeOverride] = useState(() => {
     try {
@@ -111,7 +111,7 @@ function Dashboard({
   })
 
   // A manual choice only lasts for the day it was made.
-  const mode =
+      const mode =
     modeOverride && modeOverride.date === todayKey
       ? modeOverride.mode
       : autoMode
