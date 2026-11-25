@@ -1,6 +1,6 @@
-
 import { useEffect, useState } from 'react'
 import { slotDatabase } from '../../data/slotDatabase'
+import FlipClock from '../flip-clock/FlipClock'
 
 function Dashboard({
   academicCourses = [],
@@ -16,42 +16,45 @@ function Dashboard({
   const dark = theme === 'dark'
   const [clockTime, setClockTime] = useState(new Date())
 
-useEffect(() => {
-  const timer = setInterval(() => {
-    setClockTime(new Date())
-  }, 1000)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setClockTime(new Date())
+    }, 1000)
 
-  return () => clearInterval(timer)
-}, [])
+    return () => clearInterval(timer)
+  }, [])
 
-const clockHours = String(clockTime.getHours()).padStart(2, '0')
-const clockMinutes = String(clockTime.getMinutes()).padStart(2, '0')
-const clockSeconds = String(clockTime.getSeconds()).padStart(2, '0')
+  const clockHours = String(clockTime.getHours()).padStart(2, '0')
+  const clockMinutes = String(clockTime.getMinutes()).padStart(2, '0')
+  const clockSeconds = String(clockTime.getSeconds()).padStart(2, '0')
+
   const today = new Intl.DateTimeFormat('en-US', {
-  weekday: 'long',
-}).format(new Date())
+    weekday: 'long',
+  }).format(new Date())
 
-const todayClasses = academicCourses
-  .flatMap(course =>
-    course.slots.map(slot => {
-      const details = slotDatabase[slot]
+  const todayClasses = academicCourses
+    .flatMap(course =>
+      course.slots.map(slot => {
+        const details = slotDatabase[slot]
 
-      if (!details || details.day !== today) {
-        return null
-      }
+        if (!details || details.day !== today) {
+          return null
+        }
 
-      return {
-        ...course,
-        slot,
-        ...details,
-      }
-    })
-  )
-  .filter(Boolean)
-  .sort((a, b) => a.startTime.localeCompare(b.startTime))
+        return {
+          ...course,
+          slot,
+          ...details,
+        }
+      })
+    )
+    .filter(Boolean)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
-  // CLASS MODE / STUDY MODE
+  // CLASS MODE / BREAK / STUDY MODE
   const MODE_KEY = 'acadova-mode-override'
+  const BREAK_MINUTES = 30 // break after the last class
+  const CLASS_LEAD_MINUTES = 30 // class mode starts this long before the first class
 
   const todayKey = `${clockTime.getFullYear()}-${String(
     clockTime.getMonth() + 1
@@ -60,16 +63,44 @@ const todayClasses = academicCourses
   const nowTime = `${clockHours}:${clockMinutes}`
   const isWeekend = today === 'Saturday' || today === 'Sunday'
 
-  const lastClassEnd = todayClasses.reduce(
-    (latest, item) => (item.endTime > latest ? item.endTime : latest),
-    ''
-  )
+  const toMinutes = time => {
+    const [h, m] = String(time).split(':').map(Number)
+    return h * 60 + m
+  }
 
-  // Weekends, days without classes, and the time after the last class are Study Mode.
-  const autoMode =
-    isWeekend || todayClasses.length === 0 || nowTime >= lastClassEnd
-      ? 'study'
-      : 'class'
+  const nowSeconds =
+    clockTime.getHours() * 3600 +
+    clockTime.getMinutes() * 60 +
+    clockTime.getSeconds()
+
+  const hasClassesToday = !isWeekend && todayClasses.length > 0
+
+  const firstClassStartMin = hasClassesToday
+    ? Math.min(...todayClasses.map(item => toMinutes(item.startTime)))
+    : 0
+  const lastClassEndMin = hasClassesToday
+    ? Math.max(...todayClasses.map(item => toMinutes(item.endTime)))
+    : 0
+
+  const classModeStartSec = (firstClassStartMin - CLASS_LEAD_MINUTES) * 60
+  const classEndSec = lastClassEndMin * 60
+  const breakEndSec = classEndSec + BREAK_MINUTES * 60
+
+  // Timeline for a class day:
+  // before (first class - 30 min): study | until last class ends: class
+  // 30 min after the last class: break | after that: study
+  let autoMode = 'study'
+
+  if (hasClassesToday) {
+    if (nowSeconds >= classModeStartSec && nowSeconds < classEndSec) {
+      autoMode = 'class'
+    } else if (nowSeconds >= classEndSec && nowSeconds < breakEndSec) {
+      autoMode = 'break'
+    }
+  }
+
+  const beforeClasses = hasClassesToday && nowSeconds < classModeStartSec
+  const breakSecondsLeft = Math.max(0, breakEndSec - nowSeconds)
 
   const [modeOverride, setModeOverride] = useState(() => {
     try {
@@ -127,9 +158,62 @@ const todayClasses = academicCourses
         (item.courseId === course.id || item.code === course.code)
     )
 
-  const pendingCount = lectureTopics.filter(
-    item => item.status === 'Pending'
-  ).length
+  const pendingTopics = lectureTopics.filter(item => item.status === 'Pending')
+  const pendingCount = pendingTopics.length
+
+  // Pending topics grouped by course, newest topics first
+  const pendingGroups = []
+
+  ;[...pendingTopics]
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .forEach(item => {
+      const key = item.code || item.courseId
+
+      let group = pendingGroups.find(entry => entry.key === key)
+
+      if (!group) {
+        const course = academicCourses.find(
+          entry => entry.id === item.courseId || entry.code === item.code
+        )
+
+        group = {
+          key,
+          code: course?.code || item.code || 'Course',
+          name: course?.name || '',
+          topics: [],
+        }
+
+        pendingGroups.push(group)
+      }
+
+      group.topics.push(item)
+    })
+
+  // Class mode shows classes first. Break and Study mode show the focus space first.
+  const classFirst = mode === 'class'
+
+  const welcomeTitle =
+    mode === 'class'
+      ? "Ready for today's classes?"
+      : mode === 'break'
+        ? 'Ready for a breather?'
+        : isWeekend
+          ? 'Weekend study time.'
+          : beforeClasses
+            ? 'Study time before classes.'
+            : 'Classes are done. Time to study.'
+
+  const welcomeText =
+    mode === 'class'
+      ? classStatusText
+      : mode === 'break'
+        ? 'Next up: Study Mode'
+        : pendingCount > 0
+          ? `${pendingCount} pending topic${pendingCount === 1 ? '' : 's'} waiting for you.`
+          : 'No pending topics. Review something or take a break.'
+
+  const modeLabel =
+    mode === 'class' ? 'CLASS MODE' : mode === 'break' ? 'BREAK' : 'STUDY MODE'
 
   const styles = dark
     ? {
@@ -230,36 +314,36 @@ const todayClasses = academicCourses
 
             <div className="flex items-center gap-1.5 sm:gap-2">
 
-  {[
-    { label: 'HRS', value: clockHours },
-    { label: 'MIN', value: clockMinutes },
-    { label: 'SEC', value: clockSeconds },
-  ].map((unit) => (
-    <div key={unit.label} className="flex flex-col items-center">
+              {[
+                { label: 'HRS', value: clockHours },
+                { label: 'MIN', value: clockMinutes },
+                { label: 'SEC', value: clockSeconds },
+              ].map((unit) => (
+                <div key={unit.label} className="flex flex-col items-center">
 
-      <div className="flex gap-0.5">
-        {unit.value.split('').map((digit, index) => (
-          <div
-            key={`${unit.label}-${index}-${digit}-${unit.value}`}
-            className={`flip-digit flex h-10 w-7 items-center justify-center rounded-md border text-lg font-bold tabular-nums sm:h-12 sm:w-9 sm:text-xl ${
-              dark
-                ? 'border-[#34433D] bg-[#222E2A] text-[#91D9BA]'
-                : 'border-[#D4E1EC] bg-white text-[#263746]'
-            }`}
-          >
-            {digit}
-          </div>
-        ))}
-      </div>
+                  <div className="flex gap-0.5">
+                    {unit.value.split('').map((digit, index) => (
+                      <div
+                        key={`${unit.label}-${index}-${digit}-${unit.value}`}
+                        className={`flip-digit flex h-10 w-7 items-center justify-center rounded-md border text-lg font-bold tabular-nums sm:h-12 sm:w-9 sm:text-xl ${
+                          dark
+                            ? 'border-[#34433D] bg-[#222E2A] text-[#91D9BA]'
+                            : 'border-[#D4E1EC] bg-white text-[#263746]'
+                        }`}
+                      >
+                        {digit}
+                      </div>
+                    ))}
+                  </div>
 
-      <span className={`mt-1 text-[9px] font-semibold tracking-widest ${styles.muted}`}>
-        {unit.label}
-      </span>
+                  <span className={`mt-1 text-[9px] font-semibold tracking-widest ${styles.muted}`}>
+                    {unit.label}
+                  </span>
 
-    </div>
-  ))}
+                </div>
+              ))}
 
-</div>
+            </div>
 
           </div>
 
@@ -273,19 +357,11 @@ const todayClasses = academicCourses
           </p>
 
           <h2 className="mt-1 text-2xl font-semibold">
-            {mode === 'class'
-              ? "Ready for today's classes?"
-              : isWeekend
-                ? 'Weekend study time.'
-                : 'Classes are done. Time to study.'}
+            {welcomeTitle}
           </h2>
 
           <p className={`mt-2 text-sm ${styles.muted}`}>
-            {mode === 'class'
-              ? classStatusText
-              : pendingCount > 0
-                ? `${pendingCount} pending topic${pendingCount === 1 ? '' : 's'} waiting for you.`
-                : 'No pending topics. Review something or take a break.'}
+            {welcomeText}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -294,7 +370,7 @@ const todayClasses = academicCourses
                 dark ? 'bg-[#29483D] text-[#A9E8CB]' : 'bg-[#3B5870] text-white'
               }`}
             >
-              {mode === 'class' ? 'CLASS MODE' : 'STUDY MODE'}
+              {modeLabel}
             </span>
 
             {mode === 'class' ? (
@@ -316,11 +392,58 @@ const todayClasses = academicCourses
 
         </section>
 
+        {/* BREAK CARD (30 minutes after the last class) */}
+        {mode === 'break' && (
+          <section className={`mt-8 rounded-2xl border p-5 text-center md:p-6 ${styles.card} ${styles.border}`}>
+
+            <h3 className="text-lg font-semibold">
+              Classes done for today
+            </h3>
+
+            <p className={`mt-1 text-sm ${styles.muted}`}>
+              Nice work, take a breather.
+            </p>
+
+            {/* data-theme makes the flip clock follow the app's light / dark theme */}
+            <div className="mx-auto mt-6 max-w-md" data-theme={dark ? 'dark' : 'light'}>
+              <FlipClock seconds={breakSecondsLeft} />
+            </div>
+
+            <p className="mt-6 text-xl font-semibold">
+              {Math.ceil(breakSecondsLeft / 60)} min left
+            </p>
+
+            <p className={`text-xs ${styles.muted}`}>
+              until study mode
+            </p>
+
+            <div className="mx-auto mt-6 grid max-w-md grid-cols-2 gap-3">
+              <div className={`rounded-xl border p-3 ${styles.surface}`}>
+                <p className="text-xl font-semibold">{todayClasses.length}</p>
+                <p className={`text-xs ${styles.muted}`}>classes attended</p>
+              </div>
+
+              <div className={`rounded-xl border p-3 ${styles.surface}`}>
+                <p className="text-xl font-semibold">{pendingCount}</p>
+                <p className={`text-xs ${styles.muted}`}>pending topics</p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => switchMode('study')}
+              className={`mt-6 w-full max-w-md rounded-xl px-5 py-3 text-sm font-semibold transition ${styles.button}`}
+            >
+              Start studying →
+            </button>
+
+          </section>
+        )}
+
         {/* TODAY'S CLASSES + FOCUS SPACE */}
         <section className="mt-8 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
 
           {/* TODAY'S CLASSES */}
-          <div className={`rounded-2xl border p-5 md:p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'order-2' : 'order-1'}`}>
+          <div className={`rounded-2xl border p-5 md:p-6 ${styles.card} ${styles.border} ${classFirst ? 'order-1' : 'order-2'}`}>
 
             <div className="flex items-center justify-between gap-3">
 
@@ -346,58 +469,58 @@ const todayClasses = academicCourses
             <div className="mt-6 space-y-4">
 
               {todayClasses.length > 0 ? (
-  todayClasses.map((course, index) => (
-    <button
-      key={`${course.code}-${course.slot}`}
-      onClick={() => onOpenLectureLog(course)}
-      className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition hover:-translate-y-1 ${styles.surface} ${classStatus(course) === 'Done' ? 'opacity-60' : ''}`}
-    >
-      <div className="h-10 w-1 rounded-full bg-sky-500" />
+                todayClasses.map((course) => (
+                  <button
+                    key={`${course.code}-${course.slot}`}
+                    onClick={() => onOpenLectureLog(course)}
+                    className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition hover:-translate-y-1 ${styles.surface} ${classStatus(course) === 'Done' ? 'opacity-60' : ''}`}
+                  >
+                    <div className="h-10 w-1 rounded-full bg-sky-500" />
 
-      <div className="min-w-0 flex-1">
-        <h4 className="text-sm font-semibold">
-          {course.code} — {course.name}
-        </h4>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-semibold">
+                        {course.code} — {course.name}
+                      </h4>
 
-        <p className={`mt-1 text-xs ${styles.muted}`}>
-          {[
-            course.slot,
-            `${course.startTime} – ${course.endTime}`,
-            course.room ? `Room ${course.room}` : '',
-            course.venue,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </div>
+                      <p className={`mt-1 text-xs ${styles.muted}`}>
+                        {[
+                          course.slot,
+                          `${course.startTime} – ${course.endTime}`,
+                          course.room ? `Room ${course.room}` : '',
+                          course.venue,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
 
-      <div className="flex flex-col items-end gap-1">
-        <span
-          className={`text-[10px] font-semibold tracking-wider ${
-            classStatus(course) === 'Ongoing' ? styles.accent : styles.muted
-          }`}
-        >
-          {classStatus(course).toUpperCase()}
-        </span>
+                    <div className="flex flex-col items-end gap-1">
+                      <span
+                        className={`text-[10px] font-semibold tracking-wider ${
+                          classStatus(course) === 'Ongoing' ? styles.accent : styles.muted
+                        }`}
+                      >
+                        {classStatus(course).toUpperCase()}
+                      </span>
 
-        <span className={`text-xs ${styles.accent}`}>
-          Add Topics →
-        </span>
-      </div>
-    </button>
-  ))
-) : (
-  <p className={`py-6 text-center text-sm ${styles.muted}`}>
-    No classes scheduled for today.
-  </p>
-)}
+                      <span className={`text-xs ${styles.accent}`}>
+                        Add Topics →
+                      </span>
+                    </div>
+                  </button>
+                ))
+              ) : (
+                <p className={`py-6 text-center text-sm ${styles.muted}`}>
+                  No classes scheduled for today.
+                </p>
+              )}
 
             </div>
 
           </div>
 
           {/* FOCUS SPACE */}
-          <div className={`rounded-2xl border p-6 ${styles.card} ${styles.border} ${mode === 'study' ? 'order-1' : 'order-2'}`}>
+          <div className={`rounded-2xl border p-6 ${styles.card} ${styles.border} ${classFirst ? 'order-2' : 'order-1'}`}>
 
             <p className={`text-sm ${styles.accent}`}>
               YOUR FOCUS SPACE
@@ -422,68 +545,54 @@ const todayClasses = academicCourses
               Start Studying →
             </button>
 
-            {mode === 'study' && todayCourses.length > 0 && (
+            {mode !== 'class' && (
               <div className="mt-8">
                 <p className={`text-xs font-semibold tracking-widest ${styles.muted}`}>
-                  TODAY&apos;S TOPICS
+                  PENDING TOPICS
                 </p>
 
-                <div className="mt-4 space-y-4">
-                  {todayCourses.map(course => {
-                    const courseTopics = topicsForCourse(course)
-
-                    return (
+                {pendingGroups.length > 0 ? (
+                  <div className="mt-4 space-y-4">
+                    {pendingGroups.map(group => (
                       <div
-                        key={course.code}
+                        key={group.key}
                         className={`rounded-xl border p-4 ${styles.surface}`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="text-sm font-semibold">
-                            {course.code} — {course.name}
-                          </p>
+                        <p className="text-sm font-semibold">
+                          {group.code}
+                          {group.name ? ` — ${group.name}` : ''}
+                        </p>
 
-                          <button
-                            onClick={() => onOpenLectureLog(course)}
-                            className={`shrink-0 text-xs ${styles.accent}`}
-                          >
-                            + Add
-                          </button>
-                        </div>
+                        <ul className="mt-3 space-y-2">
+                          {group.topics.map(item => (
+                            <li key={item.id} className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={item.status === 'Completed'}
+                                onChange={() => onToggleTopicStatus?.(item.id)}
+                                className={`h-4 w-4 shrink-0 cursor-pointer ${
+                                  dark ? 'accent-[#91D9BA]' : 'accent-[#263746]'
+                                }`}
+                              />
 
-                        {courseTopics.length > 0 ? (
-                          <ul className="mt-3 space-y-2">
-                            {courseTopics.map(item => (
-                              <li key={item.id} className="flex items-center gap-3">
-                                <input
-                                  type="checkbox"
-                                  checked={item.status === 'Completed'}
-                                  onChange={() => onToggleTopicStatus?.(item.id)}
-                                  className={`h-4 w-4 shrink-0 cursor-pointer ${
-                                    dark ? 'accent-[#91D9BA]' : 'accent-[#263746]'
-                                  }`}
-                                />
+                              <span className="min-w-0 flex-1 text-sm">
+                                {item.topic}
+                              </span>
 
-                                <span
-                                  className={`text-sm ${
-                                    item.status === 'Completed'
-                                      ? 'line-through opacity-60'
-                                      : ''
-                                  }`}
-                                >
-                                  {item.topic}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className={`mt-3 text-xs ${styles.muted}`}>
-                            No topics added for this class yet.
-                          </p>
-                        )}
+                              <span className={`shrink-0 text-xs ${styles.muted}`}>
+                                {item.date === todayKey ? 'Today' : item.date}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                    )
-                  })}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className={`mt-4 text-sm ${styles.muted}`}>
+                    No pending topics. Nice work!
+                  </p>
+                )}
               </div>
             )}
 
@@ -494,11 +603,11 @@ const todayClasses = academicCourses
         {/* SUMMARY CARDS */}
         <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 
-         {[
-  ['Total Courses', academicCourses.length, 'Your enrolled courses'],
-  ["Today's Classes", todayClasses.length, 'Classes scheduled today'],
-  ['Lecture Log', 'Open →', "Manage today's and previous class topics"],
-].map(([title, value, description]) => (
+          {[
+            ['Total Courses', academicCourses.length, 'Your enrolled courses'],
+            ["Today's Classes", todayClasses.length, 'Classes scheduled today'],
+            ['Lecture Log', 'Open →', "Manage today's and previous class topics"],
+          ].map(([title, value, description]) => (
 
             <button
               key={title}

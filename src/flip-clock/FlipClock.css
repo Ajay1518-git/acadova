@@ -1,0 +1,251 @@
+/* ACADOVA FlipClock
+   Sizing: everything derives from --w (one panel's width), which comes from
+   the container width, so the clock scales on any screen without media queries.
+   Theming: light is the default. Dark applies when the clock sits inside an element
+   with data-theme="dark" (or a .dark class). Dashboard.jsx sets this from the app theme. */
+
+.flip {
+  --fc-frame-hi: #46567c;
+  --fc-frame-lo: #101729;
+  --fc-face-hi: #222b47;
+  --fc-face-lo: #131a2d;
+  --fc-digit: #ebe7df;
+  --fc-hinge: #04070d;
+  --fc-peg-hi: #56658a;
+  --fc-peg-lo: #18203a;
+  --fc-plate-hi: #222c48;
+  --fc-plate-lo: #0d1324;
+  --fc-label: #b9c5de;
+  --fc-dot: #f3f0e9;
+  --fc-drop: rgba(20, 36, 78, 0.42);
+  --fc-glow: rgba(70, 110, 190, 0.2);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+[data-theme="dark"] .flip,
+.dark .flip {
+  --fc-frame-hi: #4d5359;
+  --fc-frame-lo: #14171a;
+  --fc-face-hi: #2a2f34;
+  --fc-face-lo: #171a1d;
+  --fc-digit: #e2f4ec;
+  --fc-hinge: #050607;
+  --fc-peg-hi: #5b6168;
+  --fc-peg-lo: #1b1e21;
+  --fc-plate-hi: #2a2f34;
+  --fc-plate-lo: #101214;
+  --fc-label: #9fbdb0;
+  --fc-dot: #d8f3e8;
+  --fc-drop: rgba(0, 0, 0, 0.65);
+  --fc-glow: rgba(110, 231, 183, 0.14);
+}
+
+.flip__stage {
+  --sep: calc(100cqw * 0.07);
+  --w: calc((100cqw - var(--sep) * 2) / 3);
+  position: relative;
+  padding-top: calc(var(--w) * 0.04);
+}
+
+.flip__stage::before {
+  content: "";
+  position: absolute;
+  inset: -6% -2% 0;
+  background: radial-gradient(55% 60% at 50% 45%, var(--fc-glow), transparent 72%);
+  pointer-events: none;
+}
+
+.flip__row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--w) var(--sep) var(--w) var(--sep) var(--w);
+  align-items: center;
+}
+
+/* colon dots */
+.flip__sep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--w) * 0.15);
+}
+.flip__sep i {
+  width: calc(var(--w) * 0.07);
+  height: calc(var(--w) * 0.07);
+  border-radius: 50%;
+  background: var(--fc-dot);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+}
+
+/* metal body */
+.flip__panel {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: calc(var(--w) * 0.05);
+  border-radius: calc(var(--w) * 0.15);
+  font-size: calc(var(--w) * 0.6);
+  background: linear-gradient(155deg, var(--fc-frame-hi), var(--fc-frame-lo) 70%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.5),
+    0 calc(var(--w) * 0.03) calc(var(--w) * 0.06) rgba(0, 0, 0, 0.4),
+    0 calc(var(--w) * 0.12) calc(var(--w) * 0.2) calc(var(--w) * -0.05) var(--fc-drop);
+}
+/* glossy sheen over the whole body */
+.flip__panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 32%);
+}
+
+.flip__face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: calc(var(--w) * 3.2);
+  border-radius: calc(var(--w) * 0.11);
+}
+
+/* the two halves of a card */
+.flip__half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip__half--top {
+  top: 0;
+  z-index: 1;
+  transform-origin: 50% 100%;
+  border-radius: calc(var(--w) * 0.11) calc(var(--w) * 0.11) 0 0;
+  background: linear-gradient(180deg, var(--fc-face-hi), var(--fc-face-lo));
+  box-shadow: inset 0 calc(var(--w) * -0.05) calc(var(--w) * 0.05) calc(var(--w) * -0.03) rgba(0, 0, 0, 0.55);
+}
+.flip__half--bottom {
+  bottom: 0;
+  z-index: 1;
+  transform-origin: 50% 0;
+  border-radius: 0 0 calc(var(--w) * 0.11) calc(var(--w) * 0.11);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(255, 255, 255, 0.05)), var(--fc-face-lo);
+  box-shadow: inset 0 calc(var(--w) * 0.05) calc(var(--w) * 0.05) calc(var(--w) * -0.03) rgba(0, 0, 0, 0.6);
+}
+
+/* a number is twice the height of a half, cropped to show its upper or lower part */
+.flip__num {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 1em/1 var(--fc-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fc-digit);
+  text-shadow: 0 0.03em 0 rgba(0, 0, 0, 0.45), 0 0 0.4em rgba(255, 255, 255, 0.04);
+  user-select: none;
+}
+.flip__half--top .flip__num { top: 0; }
+.flip__half--bottom .flip__num { bottom: 0; }
+
+/* flipping flaps */
+.flip__flap--front {
+  z-index: 3;
+  animation: fc-fold 0.3s cubic-bezier(0.55, 0, 0.8, 0.4) both;
+}
+.flip__flap--back {
+  z-index: 3;
+  transform: rotateX(90deg);
+  animation: fc-unfold 0.3s 0.3s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes fc-fold {
+  from { transform: rotateX(0deg); filter: brightness(1); }
+  to { transform: rotateX(-90deg); filter: brightness(0.55); }
+}
+@keyframes fc-unfold {
+  0% { transform: rotateX(90deg); filter: brightness(0.6); }
+  70% { transform: rotateX(-7deg); }
+  100% { transform: rotateX(0deg); filter: brightness(1); }
+}
+
+/* hinge line and side pegs */
+.flip__hinge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 6;
+  height: max(2px, calc(var(--w) * 0.014));
+  transform: translateY(-50%);
+  background: var(--fc-hinge);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.flip__peg {
+  position: absolute;
+  top: 50%;
+  z-index: 7;
+  width: calc(var(--w) * 0.085);
+  height: calc(var(--w) * 0.2);
+  transform: translateY(-50%);
+  border-radius: calc(var(--w) * 0.03);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.flip__peg--l {
+  left: calc(var(--w) * -0.035);
+  background: linear-gradient(90deg, var(--fc-peg-hi), var(--fc-peg-lo));
+}
+.flip__peg--r {
+  right: calc(var(--w) * -0.035);
+  background: linear-gradient(270deg, var(--fc-peg-hi), var(--fc-peg-lo));
+}
+
+/* base plate with labels */
+.flip__plate {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: var(--w) var(--sep) var(--w) var(--sep) var(--w);
+  margin-top: calc(var(--w) * -0.075);
+  padding-top: calc(var(--w) * 0.09);
+}
+.flip__plate::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--w) * 0.1);
+  border-radius: calc(var(--w) * 0.04);
+  background: linear-gradient(180deg, var(--fc-plate-hi), var(--fc-plate-lo));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 calc(var(--w) * 0.08) calc(var(--w) * 0.14) calc(var(--w) * -0.03) var(--fc-drop);
+}
+.flip__plate span {
+  position: relative;
+  padding: calc(var(--w) * 0.05) 0 calc(var(--w) * 0.06);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: clamp(9px, calc(var(--w) * 0.075), 13px);
+  color: var(--fc-label);
+}
+.flip__plate span:nth-child(1) { grid-column: 1; }
+.flip__plate span:nth-child(2) { grid-column: 3; }
+.flip__plate span:nth-child(3) { grid-column: 5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flip__flap { display: none; }
+}
