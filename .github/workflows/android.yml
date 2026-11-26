@@ -32,6 +32,16 @@ jobs:
       - name: Copy website into the Android project
         run: npx cap sync android
 
+      - name: Allow notifications and exact alarms
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          for PERMISSION in SCHEDULE_EXACT_ALARM POST_NOTIFICATIONS; do
+            if ! grep -q "android.permission.$PERMISSION" "$MANIFEST"; then
+              sed -i "s#<application#<uses-permission android:name=\"android.permission.$PERMISSION\" />\n\n    <application#" "$MANIFEST"
+            fi
+          done
+          grep -n "uses-permission" "$MANIFEST"
+
       - name: Build debug APK
         working-directory: android
         run: |

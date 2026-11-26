@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { slotDatabase } from '../../data/slotDatabase'
 import FlipClock from '../flip-clock/FlipClock'
+import ReminderCard from '../components/ReminderCard'
+import useReminders from '../hooks/useReminders'
 
 function Dashboard({
   academicCourses = [],
@@ -175,6 +177,13 @@ function Dashboard({
     : Math.max(0, breakEndSec - nowSeconds)
 
   const activeBreakLength = extraActive ? extraBreak.minutes : breakMinutes
+
+  // Phone notifications (Android app only)
+  const reminders = useReminders({
+    academicCourses,
+    breakMinutes,
+    breakEndAt: extraActive ? extraEndMs : 0,
+  })
 
   const switchMode = nextMode => {
     const value = { date: todayKey, mode: nextMode, from: autoMode }
@@ -863,6 +872,9 @@ function Dashboard({
           ))}
 
         </section>
+
+        {/* CLASS REMINDERS */}
+        <ReminderCard reminders={reminders} styles={styles} />
 
         {/* FOOTER */}
         <footer className={`mt-10 border-t pt-5 text-center text-xs ${styles.border} ${styles.muted}`}>
