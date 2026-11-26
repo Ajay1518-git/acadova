@@ -53,8 +53,50 @@ function Dashboard({
 
   // CLASS MODE / BREAK / STUDY MODE
   const MODE_KEY = 'acadova-mode-override'
-  const BREAK_MINUTES = 30 // break after the last class
+  const BREAK_KEY = 'acadova-break-minutes'
+  const EXTRA_BREAK_KEY = 'acadova-extra-break'
+  const FINISHED_KEY = 'acadova-classes-finished'
+  const BREAK_PRESETS = [15, 30, 45, 60]
+  const DEFAULT_BREAK_MINUTES = 30
   const CLASS_LEAD_MINUTES = 30 // class mode starts this long before the first class
+
+  const readJson = key => {
+    try {
+      return JSON.parse(localStorage.getItem(key))
+    } catch {
+      return null
+    }
+  }
+
+  const writeJson = (key, value) => {
+    try {
+      if (value === null) {
+        localStorage.removeItem(key)
+      } else {
+        localStorage.setItem(key, JSON.stringify(value))
+      }
+    } catch {
+      // storage unavailable: the choice just lasts until the page reloads
+    }
+  }
+
+  // Break length the student chose. It stays the same until he changes it.
+  const [breakMinutes, setBreakMinutes] = useState(() => {
+    const saved = Number(readJson(BREAK_KEY))
+    return saved >= 5 && saved <= 180 ? saved : DEFAULT_BREAK_MINUTES
+  })
+
+  // A break started by hand: { startAt, minutes, kind: 'finished' | 'extra' }
+  const [extraBreak, setExtraBreak] = useState(() => readJson(EXTRA_BREAK_KEY))
+
+  // A manual Class / Study choice: { date, mode, from }
+  const [modeOverride, setModeOverride] = useState(() => readJson(MODE_KEY))
+
+  // The day the student pressed "Classes Finished" (skips the automatic after-class break)
+  const [finishedDate, setFinishedDate] = useState(() => readJson(FINISHED_KEY))
+
+  const [showBreakPicker, setShowBreakPicker] = useState(false)
+  const [customMinutes, setCustomMinutes] = useState('')
 
   const todayKey = `${clockTime.getFullYear()}-${String(
     clockTime.getMonth() + 1
@@ -68,6 +110,7 @@ function Dashboard({
     return h * 60 + m
   }
 
+  const nowMs = clockTime.getTime()
   const nowSeconds =
     clockTime.getHours() * 3600 +
     clockTime.getMinutes() * 60 +
@@ -84,11 +127,11 @@ function Dashboard({
 
   const classModeStartSec = (firstClassStartMin - CLASS_LEAD_MINUTES) * 60
   const classEndSec = lastClassEndMin * 60
-  const breakEndSec = classEndSec + BREAK_MINUTES * 60
+  const breakEndSec = classEndSec + breakMinutes * 60
 
   // Timeline for a class day:
   // before (first class - 30 min): study | until last class ends: class
-  // 30 min after the last class: break | after that: study
+  // after the last class: break (your chosen length) | after that: study
   let autoMode = 'study'
 
   if (hasClassesToday) {
@@ -99,31 +142,98 @@ function Dashboard({
     }
   }
 
+  // Classes already ended early today: no second automatic break afterwards.
+  if (autoMode === 'break' && finishedDate === todayKey) {
+    autoMode = 'study'
+  }
+
   const beforeClasses = hasClassesToday && nowSeconds < classModeStartSec
-      const breakSecondsLeft = Math.max(0, breakEndSec - nowSeconds)
 
-  const [modeOverride, setModeOverride] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(MODE_KEY))
-    } catch {
-      return null
-    }
-  })
+  // A break started by hand is active until its timer runs out.
+  const extraEndMs = extraBreak
+    ? extraBreak.startAt + extraBreak.minutes * 60000
+    : 0
+  const extraActive = Boolean(extraBreak) && nowMs < extraEndMs
 
-  // A manual choice only lasts for the day it was made.
-      const mode =
-    modeOverride && modeOverride.date === todayKey
+  // A manual choice only lasts until the automatic mode changes by itself.
+  // (An old choice without "from" is ignored.)
+  const overrideValid =
+    Boolean(modeOverride) &&
+    modeOverride.date === todayKey &&
+    modeOverride.from === autoMode
+
+  const mode = extraActive
+    ? 'break'
+    : overrideValid
       ? modeOverride.mode
       : autoMode
 
-  const switchMode = nextMode => {
-    const value = { date: todayKey, mode: nextMode }
-    setModeOverride(value)
+  const breakKind = extraActive ? extraBreak.kind : 'auto'
 
-    try {
-      localStorage.setItem(MODE_KEY, JSON.stringify(value))
-    } catch {
-      // storage unavailable: the choice just lasts until the page reloads
+  const breakSecondsLeft = extraActive
+    ? Math.max(0, Math.ceil((extraEndMs - nowMs) / 1000))
+    : Math.max(0, breakEndSec - nowSeconds)
+
+  const activeBreakLength = extraActive ? extraBreak.minutes : breakMinutes
+
+  const switchMode = nextMode => {
+    const value = { date: todayKey, mode: nextMode, from: autoMode }
+    setModeOverride(value)
+    writeJson(MODE_KEY, value)
+  }
+
+  const startBreak = (minutes, kind) => {
+    const value = { startAt: Date.now(), minutes, kind }
+    setExtraBreak(value)
+    writeJson(EXTRA_BREAK_KEY, value)
+    setShowBreakPicker(false)
+
+    // Classes finished early: after the break the student goes to Study Mode.
+    if (kind === 'finished') {
+      setFinishedDate(todayKey)
+      writeJson(FINISHED_KEY, todayKey)
+      switchMode('study')
+    }
+  }
+
+  const endBreak = () => {
+    setExtraBreak(null)
+    writeJson(EXTRA_BREAK_KEY, null)
+    switchMode('study')
+  }
+
+  const goClassMode = () => {
+    setExtraBreak(null)
+    writeJson(EXTRA_BREAK_KEY, null)
+    setFinishedDate(null)
+    writeJson(FINISHED_KEY, null)
+    switchMode('class')
+  }
+
+  const changeBreakLength = value => {
+    if (!Number.isFinite(value)) return
+
+    const minutes = Math.min(180, Math.max(5, Math.round(value)))
+
+    // A one-off break only changes itself. Every other break changes the saved default too.
+    if (!extraActive || extraBreak.kind !== 'extra') {
+      setBreakMinutes(minutes)
+      writeJson(BREAK_KEY, minutes)
+    }
+
+    if (extraActive) {
+      const next = { ...extraBreak, minutes }
+      setExtraBreak(next)
+      writeJson(EXTRA_BREAK_KEY, next)
+    }
+  }
+
+  const applyCustomBreak = () => {
+    const minutes = Number(customMinutes)
+
+    if (Number.isFinite(minutes) && minutes >= 5 && minutes <= 180) {
+      changeBreakLength(minutes)
+      setCustomMinutes('')
     }
   }
 
@@ -375,33 +485,101 @@ function Dashboard({
 
             {mode === 'class' ? (
               <button
-                onClick={() => switchMode('study')}
+                onClick={() => startBreak(breakMinutes, 'finished')}
                 className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${styles.border} ${styles.card}`}
               >
                 Classes Finished →
               </button>
-            ) : todayClasses.length > 0 ? (
-              <button
-                onClick={() => switchMode('class')}
-                className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${styles.border} ${styles.card}`}
-              >
-                ← Back to Class Mode
-              </button>
-            ) : null}
+            ) : (
+              <>
+                {todayClasses.length > 0 && (
+                  <button
+                    onClick={goClassMode}
+                    className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${styles.border} ${styles.card}`}
+                  >
+                    ← Back to Class Mode
+                  </button>
+                )}
+
+                {mode === 'study' && (
+                  <button
+                    onClick={() => setShowBreakPicker(open => !open)}
+                    className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${styles.border} ${styles.card}`}
+                  >
+                    Take a break
+                  </button>
+                )}
+              </>
+            )}
           </div>
+
+          {/* BREAK PICKER (study mode): choose how long this break lasts */}
+          {showBreakPicker && mode === 'study' && (
+            <div className={`mt-4 max-w-md rounded-xl border p-4 ${styles.card} ${styles.border}`}>
+              <p className="text-sm font-semibold">How long a break?</p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {BREAK_PRESETS.map(minutes => (
+                  <button
+                    key={minutes}
+                    onClick={() => startBreak(minutes, 'extra')}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${styles.border} ${styles.surface}`}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <input
+                  type="number"
+                  min="5"
+                  max="180"
+                  value={customMinutes}
+                  onChange={event => setCustomMinutes(event.target.value)}
+                  placeholder="Custom (min)"
+                  className={`w-32 rounded-lg border p-2 text-xs outline-none ${
+                    dark
+                      ? 'border-[#34433D] bg-[#151B1A] text-[#E7F0EC]'
+                      : 'border-[#D4E1EC] bg-white text-[#263746]'
+                  }`}
+                />
+
+                <button
+                  onClick={() => {
+                    const minutes = Number(customMinutes)
+
+                    if (Number.isFinite(minutes) && minutes >= 5 && minutes <= 180) {
+                      startBreak(Math.round(minutes), 'extra')
+                      setCustomMinutes('')
+                    }
+                  }}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${styles.button}`}
+                >
+                  Start
+                </button>
+              </div>
+
+              <p className={`mt-2 text-xs ${styles.muted}`}>
+                You return to Study Mode when the timer ends.
+              </p>
+            </div>
+          )}
 
         </section>
 
-        {/* BREAK CARD (30 minutes after the last class) */}
+        {/* BREAK CARD */}
         {mode === 'break' && (
           <section className={`mt-8 rounded-2xl border p-5 text-center md:p-6 ${styles.card} ${styles.border}`}>
 
             <h3 className="text-lg font-semibold">
-              Classes done for today
+              {breakKind === 'extra' ? 'Break time' : 'Classes done for today'}
             </h3>
 
             <p className={`mt-1 text-sm ${styles.muted}`}>
-              Nice work, take a breather.
+              {breakKind === 'extra'
+                ? 'Take your time and recharge.'
+                : 'Nice work, take a breather.'}
             </p>
 
             {/* data-theme makes the flip clock follow the app's light / dark theme */}
@@ -417,6 +595,59 @@ function Dashboard({
               until study mode
             </p>
 
+            {/* BREAK LENGTH */}
+            <div className="mx-auto mt-6 max-w-md text-left">
+              <p className={`text-xs font-semibold tracking-widest ${styles.muted}`}>
+                BREAK LENGTH
+              </p>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {BREAK_PRESETS.map(minutes => (
+                  <button
+                    key={minutes}
+                    onClick={() => changeBreakLength(minutes)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                      activeBreakLength === minutes
+                        ? `${styles.button} border-transparent`
+                        : `${styles.border} ${styles.surface}`
+                    }`}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+
+                <input
+                  type="number"
+                  min="5"
+                  max="180"
+                  value={customMinutes}
+                  onChange={event => setCustomMinutes(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') applyCustomBreak()
+                  }}
+                  placeholder="Custom"
+                  className={`w-24 rounded-lg border p-2 text-xs outline-none ${
+                    dark
+                      ? 'border-[#34433D] bg-[#151B1A] text-[#E7F0EC]'
+                      : 'border-[#D4E1EC] bg-white text-[#263746]'
+                  }`}
+                />
+
+                <button
+                  onClick={applyCustomBreak}
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold ${styles.border} ${styles.surface}`}
+                >
+                  Set
+                </button>
+              </div>
+
+              <p className={`mt-2 text-xs ${styles.muted}`}>
+                {breakKind === 'extra'
+                  ? 'This break only.'
+                  : 'Saved as your default break. It stays until you change it.'}
+              </p>
+            </div>
+
             <div className="mx-auto mt-6 grid max-w-md grid-cols-2 gap-3">
               <div className={`rounded-xl border p-3 ${styles.surface}`}>
                 <p className="text-xl font-semibold">{todayClasses.length}</p>
@@ -430,7 +661,7 @@ function Dashboard({
             </div>
 
             <button
-              onClick={() => switchMode('study')}
+              onClick={endBreak}
               className={`mt-6 w-full max-w-md rounded-xl px-5 py-3 text-sm font-semibold transition ${styles.button}`}
             >
               Start studying →
