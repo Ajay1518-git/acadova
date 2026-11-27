@@ -1,11 +1,21 @@
 import { useState } from 'react'
 import { getAuthStyles } from './authTheme'
+import BrandMark from '../BrandMark'
 
 export function Wordmark({ dark, className = 'text-2xl' }) {
   return (
-    <span className={`font-bold tracking-wider ${className}`}>
-      ACA
-      <span className={dark ? 'text-[#91D9BA]' : 'text-[#55758C]'}>DOVA</span>
+    <span className="inline-flex items-center gap-2.5">
+      <BrandMark
+        size={30}
+        star={dark ? '#E7F0EC' : '#263746'}
+        ring={dark ? '#91D9BA' : '#55758C'}
+        bg={dark ? '#151B1A' : '#EAF1F7'}
+      />
+
+      <span className={`font-bold tracking-wider ${className}`}>
+        ACA
+        <span className={dark ? 'text-[#91D9BA]' : 'text-[#55758C]'}>DOVA</span>
+      </span>
     </span>
   )
 }

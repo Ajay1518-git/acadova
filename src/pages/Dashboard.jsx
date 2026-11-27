@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { slotDatabase } from '../../data/slotDatabase'
 import FlipClock from '../flip-clock/FlipClock'
+import BrandMark from '../components/BrandMark'
 import ReminderCard from '../components/ReminderCard'
 import useReminders from '../hooks/useReminders'
 
@@ -370,8 +371,17 @@ function Dashboard({
       {/* SIDEBAR */}
       <aside className={`border-b p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r ${styles.sidebar}`}>
 
-        <h1 className="text-2xl font-bold tracking-wider">
-          ACA<span className={dark ? 'text-[#91D9BA]' : 'text-[#9FC5DF]'}>DOVA</span>
+        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-wider">
+          <BrandMark
+            size={30}
+            star={dark ? '#E7F0EC' : '#EAF1F7'}
+            ring={dark ? '#91D9BA' : '#9FC5DF'}
+            bg={dark ? '#101615' : '#263746'}
+          />
+
+          <span>
+            ACA<span className={dark ? 'text-[#91D9BA]' : 'text-[#9FC5DF]'}>DOVA</span>
+          </span>
         </h1>
 
         <p className="mt-2 text-xs opacity-60">
