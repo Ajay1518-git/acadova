@@ -31,7 +31,7 @@ export default function SyncBadge() {
   return (
     <div
       role="status"
-      className={`fixed bottom-4 right-4 z-50 rounded-xl border px-3 py-2 text-xs font-medium shadow-sm backdrop-blur ${color}`}
+      className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 rounded-xl border px-3 py-2 text-xs font-medium shadow-sm backdrop-blur md:bottom-4 ${color}`}
     >
       {label}
     </div>

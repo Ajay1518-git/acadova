@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { slotDatabase } from '../../data/slotDatabase'
 import FlipClock from '../flip-clock/FlipClock'
-import BrandMark from '../components/BrandMark'
 import ReminderCard from '../components/ReminderCard'
 import useReminders from '../hooks/useReminders'
 import { loadBreakMinutes, saveBreakMinutes } from '../lib/breakSetting'
@@ -13,7 +12,6 @@ function Dashboard({
   onOpenLectureLog,
   onOpenStudyMode,
   onOpenTimetableUpload,
-  onOpenSettings,
   theme,
   onToggleTheme,
 }) {
@@ -397,67 +395,10 @@ function Dashboard({
         border: 'border-[#D4E1EC]',
       }
 
-  const navigation = [
-    { label: 'Dashboard', icon: '⌂', action: undefined, active: true },
-    { label: 'Timetable', icon: '▦', action: onOpenTimetableUpload },
-    { label: 'Study Mode', icon: '◷', action: onOpenStudyMode },
-    { label: 'Lecture Log', icon: '▤', action: () => onOpenLectureLog() },
-    { label: 'Settings', icon: '⚙', action: onOpenSettings },
-  ]
-
   return (
-    <div className={`min-h-screen md:flex ${styles.page}`}>
-
-      {/* SIDEBAR */}
-      <aside className={`border-b p-6 md:min-h-screen md:w-64 md:border-b-0 md:border-r ${styles.sidebar}`}>
-
-        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-wider">
-          <BrandMark
-            size={30}
-            star={dark ? '#E7F0EC' : '#EAF1F7'}
-            ring={dark ? '#91D9BA' : '#9FC5DF'}
-            bg={dark ? '#101615' : '#263746'}
-          />
-
-          <span>
-            ACA<span className={dark ? 'text-[#91D9BA]' : 'text-[#9FC5DF]'}>DOVA</span>
-          </span>
-        </h1>
-
-        <p className="mt-2 text-xs opacity-60">
-          YOUR PERSONAL STUDY SPACE
-        </p>
-
-        <nav className="mt-10 flex gap-3 overflow-x-auto md:flex-col">
-          {navigation.map((item) => (
-            <button
-              key={item.label}
-              onClick={item.action}
-              className={`whitespace-nowrap rounded-xl px-4 py-3 text-left text-sm transition ${
-                item.active
-                  ? dark
-                    ? 'bg-[#29483D] text-[#A9E8CB]'
-                    : 'bg-[#3B5870] text-white'
-                  : 'opacity-65 hover:bg-white/10 hover:opacity-100'
-              }`}
-            >
-              {item.icon} {item.label}
-            </button>
-          ))}
-        </nav>
-
-        <div className="mt-10 hidden rounded-2xl border border-white/10 bg-white/5 p-4 md:block">
-          <p className="text-sm font-semibold">Stay consistent.</p>
-
-          <p className="mt-2 text-xs leading-5 opacity-60">
-            Small steps every day lead to big results.
-          </p>
-        </div>
-
-      </aside>
-
+    <div className={`min-h-screen ${styles.page}`}>
       {/* MAIN CONTENT */}
-      <main className="min-w-0 flex-1 p-5 md:p-9">
+      <main className="min-w-0 p-5 md:p-9">
 
         {/* HEADER */}
         <header className="flex flex-wrap items-center justify-between gap-4">

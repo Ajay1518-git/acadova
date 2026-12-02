@@ -1,5 +1,5 @@
-
 @import "tailwindcss";
+
 @keyframes flip-in {
   from {
     transform: perspective(300px) rotateX(-90deg);
@@ -16,4 +16,233 @@
   animation: flip-in 0.35s ease-out;
   transform-origin: center;
   backface-visibility: hidden;
+}
+
+/* ACADOVA Theme Tokens */
+.acadova-theme-light {
+  --acadova-bg: #EAF1F7;
+  --acadova-fg: #263746;
+  --acadova-card: #FFFFFF;
+  --acadova-surface: #F3F7FA;
+  --acadova-border: #D4E1EC;
+  --acadova-muted: #718497;
+  --acadova-accent: #55758C;
+  --acadova-sidebar-bg: #263746;
+  --acadova-sidebar-border: #344B5D;
+  --acadova-sidebar-fg: #FFFFFF;
+  --acadova-sidebar-muted: #B8CAD8;
+  --acadova-sidebar-active-bg: #EAF1F7;
+  --acadova-sidebar-active-fg: #263746;
+  --acadova-nav-bg: rgba(255, 255, 255, 0.94);
+  --acadova-nav-border: #D4E1EC;
+  --acadova-nav-active-bg: #EAF1F7;
+  --acadova-nav-active-fg: #263746;
+  --acadova-nav-inactive-fg: #718497;
+  --acadova-grid-line: rgba(38, 55, 70, 0.05);
+  --acadova-glow: rgba(85, 117, 140, 0.16);
+}
+
+.acadova-theme-dark {
+  --acadova-bg: #151B1A;
+  --acadova-fg: #E7F0EC;
+  --acadova-card: #1D2724;
+  --acadova-surface: #222E2A;
+  --acadova-border: #34433D;
+  --acadova-muted: #9BAFA6;
+  --acadova-accent: #91D9BA;
+  --acadova-sidebar-bg: #101615;
+  --acadova-sidebar-border: #293532;
+  --acadova-sidebar-fg: #E7F0EC;
+  --acadova-sidebar-muted: #9BAFA6;
+  --acadova-sidebar-active-bg: #29483D;
+  --acadova-sidebar-active-fg: #91D9BA;
+  --acadova-nav-bg: rgba(16, 22, 21, 0.95);
+  --acadova-nav-border: #293532;
+  --acadova-nav-active-bg: #29483D;
+  --acadova-nav-active-fg: #91D9BA;
+  --acadova-nav-inactive-fg: #9BAFA6;
+  --acadova-grid-line: rgba(145, 217, 186, 0.05);
+  --acadova-glow: rgba(145, 217, 186, 0.12);
+}
+
+.acadova-notebook-grid {
+  background-image:
+    linear-gradient(to right, var(--acadova-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--acadova-grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes acadova-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+@keyframes acadova-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes acadova-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes acadova-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.acadova-float-slow {
+  animation: acadova-float 7s ease-in-out infinite;
+}
+
+.acadova-float-alt {
+  animation: acadova-float 9s ease-in-out infinite reverse;
+}
+
+.acadova-fade-up {
+  animation: acadova-fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-progress-bar {
+  animation: acadova-progress 1.5s ease-in-out infinite;
+}
+
+.acadova-sheet-up {
+  animation: acadova-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+
+/* ACADOVA Theme Tokens */
+.acadova-theme-light {
+  --acadova-bg: #EAF1F7;
+  --acadova-fg: #263746;
+  --acadova-card: #FFFFFF;
+  --acadova-surface: #F3F7FA;
+  --acadova-border: #D4E1EC;
+  --acadova-muted: #718497;
+  --acadova-accent: #55758C;
+  --acadova-sidebar-bg: #263746;
+  --acadova-sidebar-border: #344B5D;
+  --acadova-sidebar-fg: #FFFFFF;
+  --acadova-sidebar-muted: #B8CAD8;
+  --acadova-sidebar-active-bg: #EAF1F7;
+  --acadova-sidebar-active-fg: #263746;
+  --acadova-nav-bg: rgba(255, 255, 255, 0.94);
+  --acadova-nav-border: #D4E1EC;
+  --acadova-nav-active-bg: #EAF1F7;
+  --acadova-nav-active-fg: #263746;
+  --acadova-nav-inactive-fg: #718497;
+  --acadova-grid-line: rgba(38, 55, 70, 0.05);
+  --acadova-glow: rgba(85, 117, 140, 0.16);
+}
+
+.acadova-theme-dark {
+  --acadova-bg: #151B1A;
+  --acadova-fg: #E7F0EC;
+  --acadova-card: #1D2724;
+  --acadova-surface: #222E2A;
+  --acadova-border: #34433D;
+  --acadova-muted: #9BAFA6;
+  --acadova-accent: #91D9BA;
+  --acadova-sidebar-bg: #101615;
+  --acadova-sidebar-border: #293532;
+  --acadova-sidebar-fg: #E7F0EC;
+  --acadova-sidebar-muted: #9BAFA6;
+  --acadova-sidebar-active-bg: #29483D;
+  --acadova-sidebar-active-fg: #91D9BA;
+  --acadova-nav-bg: rgba(16, 22, 21, 0.95);
+  --acadova-nav-border: #293532;
+  --acadova-nav-active-bg: #29483D;
+  --acadova-nav-active-fg: #91D9BA;
+  --acadova-nav-inactive-fg: #9BAFA6;
+  --acadova-grid-line: rgba(145, 217, 186, 0.05);
+  --acadova-glow: rgba(145, 217, 186, 0.12);
+}
+
+.acadova-notebook-grid {
+  background-image:
+    linear-gradient(to right, var(--acadova-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--acadova-grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes acadova-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+@keyframes acadova-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes acadova-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes acadova-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.acadova-float-slow {
+  animation: acadova-float 7s ease-in-out infinite;
+}
+
+.acadova-float-alt {
+  animation: acadova-float 9s ease-in-out infinite reverse;
+}
+
+.acadova-fade-up {
+  animation: acadova-fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-progress-bar {
+  animation: acadova-progress 1.5s ease-in-out infinite;
+}
+
+.acadova-sheet-up {
+  animation: acadova-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

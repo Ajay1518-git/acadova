@@ -8,6 +8,7 @@ import CourseMaterials from './components/CourseMaterials'
 import useAuth from './hooks/useAuth'
 import useCloudSync from './hooks/useCloudSync'
 import CloudStatusScreen from './components/CloudStatusScreen'
+import AppShell from './components/AppShell'
 import SyncBadge from './components/SyncBadge'
 import Settings from './pages/Settings'
 import AuthScreens from './components/auth/AuthScreens'
@@ -428,9 +429,30 @@ function AppContent({ user, onLogout }) {
     )
   }
 
+  const handleNavSelect = page => {
+    if (page === 'lecture-log') setSelectedClass(null)
+    setCurrentPage(page)
+  }
+
+  const handleOpenMaterialsFromNav = () => {
+    if (selectedMaterialCourse) {
+      setCurrentPage('course-materials')
+      return
+    }
+    if (lectureLogCourses.length > 0) {
+      setSelectedMaterialCourse(lectureLogCourses[0])
+      setCurrentPage('course-materials')
+      return
+    }
+    setSelectedClass(null)
+    setCurrentPage('lecture-log')
+  }
+
+  let activePage
+
   // NEW COURSE SETUP
   if (currentPage === 'course-setup') {
-    return (
+    activePage = (
       <CourseSetup
         theme={theme}
         onBack={() => setCurrentPage('dashboard')}
@@ -438,11 +460,9 @@ function AppContent({ user, onLogout }) {
         initialCourses={academicCourses}
       />
     )
-  }
-
-  // OLD TIMETABLE PAGE
-  if (currentPage === 'timetable-upload') {
-    return (
+  } else if (currentPage === 'timetable-upload') {
+    // OLD TIMETABLE PAGE
+    activePage = (
       <TimetableUpload
         theme={theme}
         onBack={() => setCurrentPage('dashboard')}
@@ -451,21 +471,18 @@ function AppContent({ user, onLogout }) {
         onSaveTimetable={handleSaveTimetable}
       />
     )
-  }
-
+  } else if (currentPage === 'course-materials' && selectedMaterialCourse) {
     // COURSE MATERIALS
-  if (currentPage === 'course-materials' && selectedMaterialCourse) {
-    return (
+    activePage = (
       <CourseMaterials
         course={selectedMaterialCourse}
         theme={theme}
         onBack={() => setCurrentPage('lecture-log')}
       />
     )
-  }
-  // LECTURE LOG
-  if (currentPage === 'lecture-log') {
-    return (
+  } else if (currentPage === 'lecture-log') {
+    // LECTURE LOG
+    activePage = (
       <LectureLog
         onBack={() => setCurrentPage('dashboard')}
         theme={theme}
@@ -486,11 +503,9 @@ function AppContent({ user, onLogout }) {
         }}
       />
     )
-  }
-
-  // SETTINGS
-  if (currentPage === 'settings') {
-    return (
+  } else if (currentPage === 'settings') {
+    // SETTINGS
+    activePage = (
       <Settings
         user={user}
         theme={theme}
@@ -499,11 +514,9 @@ function AppContent({ user, onLogout }) {
         onLogout={onLogout}
       />
     )
-  }
-
-  // STUDY MODE
-  if (currentPage === 'study-mode') {
-    return (
+  } else if (currentPage === 'study-mode') {
+    // STUDY MODE
+    activePage = (
       <StudyMode
         onBack={() => setCurrentPage('dashboard')}
         theme={theme}
@@ -512,24 +525,34 @@ function AppContent({ user, onLogout }) {
         onToggleTopicStatus={handleToggleTopicStatus}
       />
     )
+  } else {
+    // DASHBOARD
+    activePage = (
+      <Dashboard
+        onOpenLectureLog={classItem => {
+          setSelectedClass(classItem || null)
+          setCurrentPage('lecture-log')
+        }}
+        onOpenStudyMode={() => setCurrentPage('study-mode')}
+        onOpenTimetableUpload={() => setCurrentPage('course-setup')}
+        lectureTopics={lectureTopics}
+        onToggleTopicStatus={handleToggleTopicStatus}
+        academicCourses={academicCourses}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    )
   }
 
-  // DASHBOARD
   return (
-    <Dashboard
-      onOpenLectureLog={classItem => {
-        setSelectedClass(classItem || null)
-        setCurrentPage('lecture-log')
-      }}
-      onOpenStudyMode={() => setCurrentPage('study-mode')}
-      onOpenTimetableUpload={() => setCurrentPage('course-setup')}
-      onOpenSettings={() => setCurrentPage('settings')}
-      lectureTopics={lectureTopics}
-      onToggleTopicStatus={handleToggleTopicStatus}
-      academicCourses={academicCourses}
+    <AppShell
       theme={theme}
-      onToggleTheme={toggleTheme}
-    />
+      currentPage={currentPage}
+      onNavigate={handleNavSelect}
+      onOpenMaterials={handleOpenMaterialsFromNav}
+    >
+      {activePage}
+    </AppShell>
   )
 }
 
@@ -547,11 +570,8 @@ function App() {
   if (!isSupabaseConfigured) return <ConfigMissing />
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#EAF1F7] text-sm text-[#718497]">
-        Loading ACADOVA...
-      </div>
-    )
+    const savedTheme = localStorage.getItem('acadova-theme') || 'light'
+    return <CloudStatusScreen status="loading" dark={savedTheme === 'dark'} />
   }
 
   if (!session || recovery || authError) {
