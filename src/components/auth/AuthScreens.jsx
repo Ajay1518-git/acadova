@@ -8,7 +8,13 @@ import ResetPasswordPage from './ResetPasswordPage'
 // Uses the same localStorage key as the main app, so the theme carries over.
 const THEME_KEY = 'acadova-theme'
 
-export default function AuthScreens({ recovery, onRecoveryDone }) {
+export default function AuthScreens({
+  recovery,
+  authError = '',
+  onClearAuthError,
+  onRecoveryDone,
+  onCancelRecovery,
+}) {
   const [view, setView] = useState('landing')
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || 'light')
   const dark = theme === 'dark'
@@ -19,13 +25,37 @@ export default function AuthScreens({ recovery, onRecoveryDone }) {
     setTheme(next)
   }
 
-  const common = { dark, onToggleTheme: toggleTheme, onNavigate: setView }
+  const handleNavigate = nextView => {
+    onClearAuthError?.()
+    setView(nextView)
+  }
+
+  const common = { dark, onToggleTheme: toggleTheme, onNavigate: handleNavigate }
 
   if (recovery) {
-    return <ResetPasswordPage dark={dark} onToggleTheme={toggleTheme} onDone={onRecoveryDone} />
+    return (
+      <ResetPasswordPage
+        dark={dark}
+        onToggleTheme={toggleTheme}
+        onDone={onRecoveryDone}
+        onCancel={async () => {
+          await onCancelRecovery?.()
+          handleNavigate('login')
+        }}
+        onRequestNewLink={async () => {
+          await onCancelRecovery?.()
+          handleNavigate('forgot')
+        }}
+      />
+    )
   }
+
+  if (authError && view === 'landing') {
+    return <ForgotPasswordPage {...common} initialError={authError} />
+  }
+
   if (view === 'login') return <LoginPage {...common} />
   if (view === 'signup') return <SignUpPage {...common} />
-  if (view === 'forgot') return <ForgotPasswordPage {...common} />
+  if (view === 'forgot') return <ForgotPasswordPage {...common} initialError={authError} />
   return <LandingPage {...common} />
 }

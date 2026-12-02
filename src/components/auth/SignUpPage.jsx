@@ -1,16 +1,11 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
+import { getAuthRedirectUrl } from '../../lib/authRedirect'
+import { validatePassword } from '../../lib/authValidation'
 import { AuthShell, Field, PasswordField, SubmitButton, Alert } from './AuthLayout'
 import { getAuthStyles } from './authTheme'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-export const validatePassword = password => {
-  if (password.length < 8) return 'Use at least 8 characters.'
-  if (!/[A-Za-z]/.test(password)) return 'Include at least one letter.'
-  if (!/[0-9]/.test(password)) return 'Include at least one number.'
-  return ''
-}
 
 export default function SignUpPage({ dark, onToggleTheme, onNavigate }) {
   const s = getAuthStyles(dark)
@@ -42,7 +37,7 @@ export default function SignUpPage({ dark, onToggleTheme, onNavigate }) {
       password,
       options: {
         data: { full_name: fullName.trim() },
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: getAuthRedirectUrl('signup'),
       },
     })
     setLoading(false)

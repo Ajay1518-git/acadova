@@ -1,14 +1,34 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import { AuthShell, PasswordField, SubmitButton, Alert } from './AuthLayout'
-import { validatePassword } from './SignUpPage'
+import { getAuthStyles } from './authTheme'
+import { validatePassword } from '../../lib/authValidation'
 
-export default function ResetPasswordPage({ dark, onToggleTheme, onDone }) {
+const friendlyUpdateError = message => {
+  const text = (message || '').toLowerCase()
+  if (text.includes('session') || text.includes('expired') || text.includes('invalid')) {
+    return 'Your reset session has expired or is invalid. Please request a new reset link.'
+  }
+  if (text.includes('different from the old')) {
+    return 'New password must be different from your current password.'
+  }
+  return message || 'Unable to update password. Please try again.'
+}
+
+export default function ResetPasswordPage({
+  dark,
+  onToggleTheme,
+  onDone,
+  onCancel,
+  onRequestNewLink,
+}) {
+  const s = getAuthStyles(dark)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [success, setSuccess] = useState(false)
 
   const handleSubmit = async event => {
     event.preventDefault()
@@ -22,34 +42,75 @@ export default function ResetPasswordPage({ dark, onToggleTheme, onDone }) {
     if (Object.keys(nextErrors).length) return
 
     setLoading(true)
-    const { error } = await supabase.auth.updateUser({ password })
-    setLoading(false)
+    try {
+      const { error } = await supabase.auth.updateUser({ password })
 
-    if (error) {
-      setFormError(error.message)
-      return
+      if (error) {
+        setFormError(friendlyUpdateError(error.message))
+        return
+      }
+      setSuccess(true)
+    } catch (err) {
+      setFormError(friendlyUpdateError(err?.message))
+    } finally {
+      setLoading(false)
     }
-    onDone()
   }
 
   return (
     <AuthShell
       dark={dark}
       onToggleTheme={onToggleTheme}
-      onBackToLanding={() => {}}
-      title="Set a new password"
-      subtitle="Choose a new password for your account."
+      onBackToLanding={onCancel || onDone}
+      title={success ? 'Password updated' : 'Set a new password'}
+      subtitle={
+        success
+          ? 'Your ACADOVA password has been changed.'
+          : 'Choose a new password for your account.'
+      }
+      footer={
+        !success && (onRequestNewLink || onCancel) ? (
+          <div className="flex items-center justify-center gap-4">
+            {onRequestNewLink && (
+              <button type="button" onClick={onRequestNewLink} className={`font-semibold ${s.accent}`}>
+                Request new link
+              </button>
+            )}
+            {onCancel && (
+              <button type="button" onClick={onCancel} className={`font-semibold ${s.accent}`}>
+                Back to Login
+              </button>
+            )}
+          </div>
+        ) : null
+      }
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <Alert dark={dark}>{formError}</Alert>
-        <PasswordField dark={dark} label="New password" autoComplete="new-password" value={password}
-          onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" error={errors.password} />
-        <PasswordField dark={dark} label="Confirm new password" autoComplete="new-password" value={confirm}
-          onChange={e => setConfirm(e.target.value)} placeholder="Re-enter password" error={errors.confirm} />
-        <SubmitButton dark={dark} loading={loading} loadingText="Saving...">
-          Update password
-        </SubmitButton>
-      </form>
+      {success ? (
+        <div className="space-y-4">
+          <Alert dark={dark} kind="success">
+            Your password has been updated successfully.
+          </Alert>
+          <button
+            type="button"
+            onClick={onDone}
+            className={`w-full rounded-xl px-4 py-3 text-sm font-semibold transition ${s.primary}`}
+          >
+            Continue to ACADOVA
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <Alert dark={dark}>{formError}</Alert>
+          <PasswordField dark={dark} label="New password" autoComplete="new-password" value={password}
+            onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" error={errors.password} />
+          <PasswordField dark={dark} label="Confirm new password" autoComplete="new-password" value={confirm}
+            onChange={e => setConfirm(e.target.value)} placeholder="Re-enter password" error={errors.confirm} />
+          <p className={`text-xs ${s.muted}`}>Password needs 8+ characters with a letter and a number.</p>
+          <SubmitButton dark={dark} loading={loading} loadingText="Saving...">
+            Update password
+          </SubmitButton>
+        </form>
+      )}
     </AuthShell>
   )
 }

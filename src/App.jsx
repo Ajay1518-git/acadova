@@ -534,7 +534,15 @@ function AppContent({ user, onLogout }) {
 }
 
 function App() {
-  const { session, loading, recovery, clearRecovery, signOut } = useAuth()
+  const {
+    session,
+    loading,
+    recovery,
+    authError,
+    clearRecovery,
+    clearAuthError,
+    signOut,
+  } = useAuth()
 
   if (!isSupabaseConfigured) return <ConfigMissing />
 
@@ -546,9 +554,18 @@ function App() {
     )
   }
 
-  if (!session || recovery) {
+  if (!session || recovery || authError) {
     return (
-      <AuthScreens recovery={recovery} onRecoveryDone={clearRecovery} />
+      <AuthScreens
+        recovery={recovery}
+        authError={authError}
+        onClearAuthError={clearAuthError}
+        onRecoveryDone={clearRecovery}
+        onCancelRecovery={async () => {
+          clearRecovery()
+          await signOut()
+        }}
+      />
     )
   }
 

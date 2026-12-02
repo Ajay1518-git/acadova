@@ -1,14 +1,28 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
+import { getAuthRedirectUrl } from '../../lib/authRedirect'
 import { AuthShell, Field, SubmitButton, Alert } from './AuthLayout'
 import { getAuthStyles } from './authTheme'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function ForgotPasswordPage({ dark, onToggleTheme, onNavigate }) {
+const friendlyResetError = message => {
+  const text = (message || '').toLowerCase()
+  if (text.includes('rate limit') || text.includes('security purposes')) {
+    return 'Too many reset requests. Please wait a moment and try again.'
+  }
+  return message || 'Unable to send reset link. Please try again.'
+}
+
+export default function ForgotPasswordPage({
+  dark,
+  onToggleTheme,
+  onNavigate,
+  initialError = '',
+}) {
   const s = getAuthStyles(dark)
   const [email, setEmail] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const [sent, setSent] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -16,23 +30,29 @@ export default function ForgotPasswordPage({ dark, onToggleTheme, onNavigate }) 
     event.preventDefault()
     setError('')
 
-    if (!emailPattern.test(email.trim())) {
+    const trimmed = email.trim()
+    if (!emailPattern.test(trimmed)) {
       setError('Enter a valid email address.')
       return
     }
 
     setLoading(true)
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      { redirectTo: window.location.origin }
-    )
-    setLoading(false)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        trimmed,
+        { redirectTo: getAuthRedirectUrl('recovery') }
+      )
 
-    if (resetError) {
-      setError(resetError.message)
-      return
+      if (resetError) {
+        setError(friendlyResetError(resetError.message))
+        return
+      }
+      setSent(true)
+    } catch (err) {
+      setError(friendlyResetError(err?.message))
+    } finally {
+      setLoading(false)
     }
-    setSent(true)
   }
 
   return (
@@ -49,9 +69,21 @@ export default function ForgotPasswordPage({ dark, onToggleTheme, onNavigate }) 
       }
     >
       {sent ? (
-        <Alert dark={dark} kind="success">
-          If an account exists for {email.trim()}, a reset link is on its way. Open it from the same browser to set a new password.
-        </Alert>
+        <div className="space-y-4">
+          <Alert dark={dark} kind="success">
+            If an account exists for {email.trim()}, a reset link is on its way. Open the link to set a new password.
+          </Alert>
+          <button
+            type="button"
+            onClick={() => {
+              setSent(false)
+              setError('')
+            }}
+            className={`w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition ${s.border} ${s.card}`}
+          >
+            Send to a different email
+          </button>
+        </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Alert dark={dark}>{error}</Alert>

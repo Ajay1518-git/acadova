@@ -4,6 +4,7 @@ import FlipClock from '../flip-clock/FlipClock'
 import BrandMark from '../components/BrandMark'
 import ReminderCard from '../components/ReminderCard'
 import useReminders from '../hooks/useReminders'
+import { loadBreakMinutes, saveBreakMinutes } from '../lib/breakSetting'
 
 function Dashboard({
   academicCourses = [],
@@ -100,6 +101,41 @@ function Dashboard({
 
   const [showBreakPicker, setShowBreakPicker] = useState(false)
   const [customMinutes, setCustomMinutes] = useState('')
+
+  // The cloud copy of the break length wins, so every device shows the same value.
+  // If nothing is saved in the cloud yet, this device's saved value is uploaded.
+  useEffect(() => {
+    let cancelled = false
+
+    const syncBreakLength = async () => {
+      try {
+        const cloudValue = await loadBreakMinutes()
+
+        if (cancelled) return
+
+        if (cloudValue >= 5 && cloudValue <= 180) {
+          setBreakMinutes(cloudValue)
+          writeJson(BREAK_KEY, cloudValue)
+        } else {
+          const localValue = Number(readJson(BREAK_KEY))
+
+          if (localValue >= 5 && localValue <= 180) {
+            await saveBreakMinutes(localValue)
+          }
+        }
+      } catch (error) {
+        console.error('Break length sync failed:', error)
+      }
+    }
+
+    syncBreakLength()
+
+    return () => {
+      cancelled = true
+    }
+    // runs once when the dashboard opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const todayKey = `${clockTime.getFullYear()}-${String(
     clockTime.getMonth() + 1
@@ -229,6 +265,10 @@ function Dashboard({
     if (!extraActive || extraBreak.kind !== 'extra') {
       setBreakMinutes(minutes)
       writeJson(BREAK_KEY, minutes)
+
+      saveBreakMinutes(minutes).catch(error =>
+        console.error('Saving break length failed:', error)
+      )
     }
 
     if (extraActive) {
