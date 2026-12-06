@@ -234,90 +234,133 @@ function AppContent({ user, onLogout }) {
     ])
   }
 
-  // EDIT COURSE
+  // EDIT COURSE (academic or manual)
   const handleEditCourse = (id, updatedCourse) => {
-    const oldCourse = manualCourses.find(
-      course => course.id === id
-    )
+    const academicMatch = academicCourses.find(course => course.id === id)
+    const manualMatch = manualCourses.find(course => course.id === id)
+    const oldCourse = academicMatch || manualMatch
+
+    if (!oldCourse) {
+      return { ok: false, error: 'Course not found.' }
+    }
 
     const cleanName = updatedCourse.name.trim()
     const cleanCode = updatedCourse.code.trim().toUpperCase()
 
     if (!cleanName) {
-      alert('Course name cannot be empty.')
-      return
+      return { ok: false, error: 'Course name cannot be empty.' }
     }
 
-    const exists = manualCourses.some(
+    const conflicts = [...academicCourses, ...manualCourses].some(
       course =>
         course.id !== id &&
-        course.name.toLowerCase() === cleanName.toLowerCase()
-    )
-
-    const existsInAcademic = academicCourses.some(
-      course =>
-        (
-          cleanCode &&
+        ((cleanCode &&
           course.code &&
-          course.code.toUpperCase() === cleanCode
-        ) ||
-        course.name.trim().toLowerCase() === cleanName.toLowerCase()
+          course.code.toUpperCase() === cleanCode) ||
+          course.name.trim().toLowerCase() === cleanName.toLowerCase())
     )
 
-    if (exists || existsInAcademic) {
-      alert('A course with this name or code already exists.')
-      return
+    if (conflicts) {
+      return {
+        ok: false,
+        error: 'A course with this name or code already exists.',
+      }
     }
 
-    if (oldCourse) {
-      setLectureTopics(current =>
-        current.map(topic => {
-          const matchesOldCourse =
-            topic.course === oldCourse.name &&
-            (topic.code || '') === (oldCourse.code || '')
+    setLectureTopics(current =>
+      current.map(topic => {
+        const matchesOldCourse =
+          topic.course === oldCourse.name &&
+          (topic.code || '') === (oldCourse.code || '')
 
-          if (
-            topic.courseId === id ||
-            (!topic.courseId && matchesOldCourse)
-          ) {
-            return { ...topic, courseId: id }
+        if (
+          topic.courseId === id ||
+          (!topic.courseId && matchesOldCourse)
+        ) {
+          return {
+            ...topic,
+            courseId: id,
+            course: cleanName,
+            code: cleanCode,
           }
+        }
 
-          return topic
-        })
+        return topic
+      })
+    )
+
+    if (academicMatch) {
+      setAcademicCourses(current =>
+        current.map(course =>
+          course.id === id
+            ? {
+                ...course,
+                name: cleanName,
+                code: cleanCode,
+              }
+            : course
+        )
       )
     }
 
-    setManualCourses(current =>
-      current.map(course =>
-        course.id === id
-          ? {
-              ...course,
-              name: cleanName,
-              code: cleanCode,
-            }
-          : course
+    if (manualMatch) {
+      setManualCourses(current =>
+        current.map(course =>
+          course.id === id
+            ? {
+                ...course,
+                name: cleanName,
+                code: cleanCode,
+              }
+            : course
+        )
       )
-    )
+    }
+
+    if (selectedMaterialCourse?.id === id) {
+      setSelectedMaterialCourse(current =>
+        current ? { ...current, name: cleanName, code: cleanCode } : current
+      )
+    }
+
+    if (selectedClass?.id === id) {
+      setSelectedClass(current =>
+        current ? { ...current, name: cleanName, code: cleanCode } : current
+      )
+    }
+
+    return { ok: true, message: `${cleanName} updated.` }
   }
 
-  // DELETE COURSE AND ITS TOPICS
+  // DELETE COURSE (academic or manual) AND ITS TOPICS
   const handleDeleteCourse = id => {
-    const course = manualCourses.find(
-      item => item.id === id
-    )
+    const academicMatch = academicCourses.find(item => item.id === id)
+    const manualMatch = manualCourses.find(item => item.id === id)
+    const course = academicMatch || manualMatch
 
-    if (!course) return
+    if (!course) {
+      return { ok: false, error: 'Course not found.' }
+    }
 
     const confirmed = window.confirm(
       `Delete ${course.name} and all its recorded topics? This cannot be undone.`
     )
 
-    if (!confirmed) return
+    if (!confirmed) {
+      return { ok: false, cancelled: true }
+    }
 
-    setManualCourses(current =>
-      current.filter(item => item.id !== id)
-    )
+    if (academicMatch) {
+      setAcademicCourses(current =>
+        current.filter(item => item.id !== id)
+      )
+    }
+
+    if (manualMatch) {
+      setManualCourses(current =>
+        current.filter(item => item.id !== id)
+      )
+    }
 
     setLectureTopics(current =>
       current.filter(topic => {
@@ -332,6 +375,16 @@ function AppContent({ user, onLogout }) {
         return !belongsToCourse
       })
     )
+
+    if (selectedMaterialCourse?.id === id) {
+      setSelectedMaterialCourse(null)
+    }
+
+    if (selectedClass?.id === id) {
+      setSelectedClass(null)
+    }
+
+    return { ok: true, message: `${course.name} deleted.` }
   }
 
   // ADD TOPIC

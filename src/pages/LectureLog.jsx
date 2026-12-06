@@ -49,6 +49,7 @@ function LectureLog({
   const [editingCourseId, setEditingCourseId] = useState(null)
   const [editCourseName, setEditCourseName] = useState('')
   const [editCourseCode, setEditCourseCode] = useState('')
+  const [courseFeedback, setCourseFeedback] = useState({ type: '', text: '' })
 
   const [activeTopicCourseId, setActiveTopicCourseId] = useState(null)
   const [topicDate, setTopicDate] = useState(getToday)
@@ -96,6 +97,7 @@ function LectureLog({
   }
 
   const startEditingCourse = (course) => {
+    setCourseFeedback({ type: '', text: '' })
     setEditingCourseId(course.id)
     setEditCourseName(course.name)
     setEditCourseCode(course.code || '')
@@ -103,16 +105,28 @@ function LectureLog({
 
   const saveEditedCourse = () => {
     if (!editCourseName.trim()) {
-      alert('Please enter a course name.')
+      setCourseFeedback({ type: 'error', text: 'Please enter a course name.' })
       return
     }
 
-    onEditCourse(editingCourseId, {
+    const result = onEditCourse(editingCourseId, {
       name: editCourseName.trim(),
       code: editCourseCode.trim(),
     })
 
+    if (result?.ok === false) {
+      setCourseFeedback({
+        type: 'error',
+        text: result.error || 'Could not update course.',
+      })
+      return
+    }
+
     setEditingCourseId(null)
+    setCourseFeedback({
+      type: 'success',
+      text: result?.message || 'Course updated.',
+    })
   }
 
   const handleAddTopic = (course) => {
@@ -299,12 +313,30 @@ function LectureLog({
           </div>
 
           <button
-            onClick={() => setShowAddCourse(!showAddCourse)}
+            onClick={() => {
+              setCourseFeedback({ type: '', text: '' })
+              setShowAddCourse(!showAddCourse)
+            }}
             className={`rounded-xl px-4 py-2 text-sm font-semibold ${styles.button}`}
           >
             + Add Course
           </button>
         </div>
+
+        {courseFeedback.text && (
+          <div
+            role={courseFeedback.type === 'error' ? 'alert' : 'status'}
+            className={`mt-4 rounded-xl border px-4 py-3 text-sm font-medium ${
+              courseFeedback.type === 'error'
+                ? dark
+                  ? 'border-red-400/40 bg-red-500/10 text-red-300'
+                  : 'border-red-300 bg-red-50 text-red-700'
+                : `${styles.surface} ${styles.accent}`
+            }`}
+          >
+            {courseFeedback.text}
+          </div>
+        )}
 
         {/* ADD COURSE FORM */}
         {showAddCourse && (
@@ -434,8 +466,16 @@ function LectureLog({
 
                         <button
                           onClick={() => {
-                            if (window.confirm(`Delete ${course.name}?`)) {
-                              onDeleteCourse(course.id)
+                            const result = onDeleteCourse(course.id)
+                            if (result?.ok) {
+                              if (editingCourseId === course.id) setEditingCourseId(null)
+                              if (activeTopicCourseId === course.id) setActiveTopicCourseId(null)
+                              setCourseFeedback({
+                                type: 'success',
+                                text: result.message || `${course.name} deleted.`,
+                              })
+                            } else if (result?.error) {
+                              setCourseFeedback({ type: 'error', text: result.error })
                             }
                           }}
                           className="rounded-lg border border-red-400/40 px-3 py-2 text-sm text-red-500"
