@@ -1,5 +1,51 @@
 import { useState } from 'react'
+import { Eye, EyeOff, Lock } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { validatePassword } from '../lib/authValidation'
+
+function PasswordInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  error,
+  visible,
+  onToggleVisible,
+  styles,
+  dark,
+}) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="relative mt-1.5">
+        <input
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          className={`w-full rounded-xl border py-3 pl-4 pr-12 text-sm outline-none transition ${styles.input} ${
+            error ? (dark ? 'border-red-400/60' : 'border-red-400') : ''
+          }`}
+        />
+        <button
+          type="button"
+          onClick={onToggleVisible}
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          className={`absolute inset-y-0 right-3 flex items-center ${styles.muted} hover:opacity-80`}
+        >
+          {visible ? <EyeOff className="h-4 w-4" strokeWidth={1.9} /> : <Eye className="h-4 w-4" strokeWidth={1.9} />}
+        </button>
+      </div>
+      {error && (
+        <span className={`mt-1 block text-xs ${dark ? 'text-red-300' : 'text-red-600'}`}>
+          {error}
+        </span>
+      )}
+    </label>
+  )
+}
 
 function Settings({ user, theme, onToggleTheme, onBack, onLogout }) {
   const dark = theme === 'dark'
@@ -9,6 +55,16 @@ function Settings({ user, theme, onToggleTheme, onBack, onLogout }) {
   const [currentName, setCurrentName] = useState(savedName)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState({ type: '', text: '' })
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [passwordErrors, setPasswordErrors] = useState({})
+  const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' })
+  const [updatingPassword, setUpdatingPassword] = useState(false)
 
   const styles = dark
     ? {
@@ -80,6 +136,101 @@ function Settings({ user, theme, onToggleTheme, onBack, onLogout }) {
     setCurrentName(cleanName)
     setName(cleanName)
     setMessage({ type: 'success', text: 'Name updated.' })
+  }
+
+  const handleChangePassword = async event => {
+    event.preventDefault()
+    setPasswordMessage({ type: '', text: '' })
+
+    const nextErrors = {}
+    if (!currentPassword) {
+      nextErrors.current = 'Enter your current password.'
+    }
+
+    if (!newPassword) {
+      nextErrors.new = 'Enter a new password.'
+    } else {
+      const strengthIssue = validatePassword(newPassword)
+      if (strengthIssue) {
+        nextErrors.new = strengthIssue
+      } else if (currentPassword && newPassword === currentPassword) {
+        nextErrors.new = 'New password must be different from your current password.'
+      }
+    }
+
+    if (!confirmPassword) {
+      nextErrors.confirm = 'Confirm your new password.'
+    } else if (confirmPassword !== newPassword) {
+      nextErrors.confirm = 'Passwords do not match.'
+    }
+
+    setPasswordErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
+
+    if (!user?.email) {
+      setPasswordMessage({
+        type: 'error',
+        text: 'Unable to verify your account email. Please log in again.',
+      })
+      return
+    }
+
+    setUpdatingPassword(true)
+    try {
+      const { error: reauthError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      })
+
+      if (reauthError) {
+        const lower = (reauthError.message || '').toLowerCase()
+        if (lower.includes('invalid login credentials')) {
+          setPasswordMessage({ type: 'error', text: 'Current password is incorrect.' })
+        } else if (lower.includes('rate limit')) {
+          setPasswordMessage({
+            type: 'error',
+            text: 'Too many attempts. Please wait a few minutes and try again.',
+          })
+        } else {
+          setPasswordMessage({
+            type: 'error',
+            text: reauthError.message || 'Could not verify your current password.',
+          })
+        }
+        return
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      })
+
+      if (updateError) {
+        const lower = (updateError.message || '').toLowerCase()
+        setPasswordMessage({
+          type: 'error',
+          text: lower.includes('different from the old')
+            ? 'New password must be different from your current password.'
+            : updateError.message || 'Unable to update password. Please try again.',
+        })
+        return
+      }
+
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setShowCurrent(false)
+      setShowNew(false)
+      setShowConfirm(false)
+      setPasswordErrors({})
+      setPasswordMessage({ type: 'success', text: 'Password updated successfully.' })
+    } catch {
+      setPasswordMessage({
+        type: 'error',
+        text: 'Something went wrong while updating your password. Please try again.',
+      })
+    } finally {
+      setUpdatingPassword(false)
+    }
   }
 
   const handleLogout = () => {
@@ -184,6 +335,102 @@ function Settings({ user, theme, onToggleTheme, onBack, onLogout }) {
               className={`rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${styles.button}`}
             >
               {saving ? 'Saving...' : 'Save changes'}
+            </button>
+          </form>
+        </section>
+
+        {/* CHANGE PASSWORD */}
+        <section className={`rounded-2xl border p-6 ${styles.card}`}>
+          <div className="flex items-center gap-2">
+            <Lock className={`h-4 w-4 ${styles.accent}`} strokeWidth={2} />
+            <p className={`text-xs font-semibold tracking-widest ${styles.muted}`}>
+              SECURITY
+            </p>
+          </div>
+          <h2 className="mt-2 text-lg font-bold">Change password</h2>
+          <p className={`mt-1 text-sm ${styles.muted}`}>
+            Verify your current password before setting a new one.
+          </p>
+
+          <form onSubmit={handleChangePassword} noValidate className="mt-5 space-y-4">
+            <PasswordInput
+              label="Current password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={event => {
+                setCurrentPassword(event.target.value)
+                setPasswordErrors(prev => ({ ...prev, current: '' }))
+                setPasswordMessage({ type: '', text: '' })
+              }}
+              placeholder="Enter current password"
+              error={passwordErrors.current}
+              visible={showCurrent}
+              onToggleVisible={() => setShowCurrent(v => !v)}
+              styles={styles}
+              dark={dark}
+            />
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <PasswordInput
+                label="New password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={event => {
+                  setNewPassword(event.target.value)
+                  setPasswordErrors(prev => ({ ...prev, new: '' }))
+                  setPasswordMessage({ type: '', text: '' })
+                }}
+                placeholder="At least 8 characters"
+                error={passwordErrors.new}
+                visible={showNew}
+                onToggleVisible={() => setShowNew(v => !v)}
+                styles={styles}
+                dark={dark}
+              />
+
+              <PasswordInput
+                label="Confirm new password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={event => {
+                  setConfirmPassword(event.target.value)
+                  setPasswordErrors(prev => ({ ...prev, confirm: '' }))
+                  setPasswordMessage({ type: '', text: '' })
+                }}
+                placeholder="Re-enter new password"
+                error={passwordErrors.confirm}
+                visible={showConfirm}
+                onToggleVisible={() => setShowConfirm(v => !v)}
+                styles={styles}
+                dark={dark}
+              />
+            </div>
+
+            <p className={`text-xs ${styles.muted}`}>
+              Password needs 8+ characters with at least one letter and one number.
+            </p>
+
+            {passwordMessage.text && (
+              <p
+                role={passwordMessage.type === 'error' ? 'alert' : 'status'}
+                className={`text-sm font-medium ${
+                  passwordMessage.type === 'error'
+                    ? dark
+                      ? 'text-red-300'
+                      : 'text-red-600'
+                    : styles.accent
+                }`}
+              >
+                {passwordMessage.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={updatingPassword}
+              className={`rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${styles.button}`}
+            >
+              {updatingPassword ? 'Updating password...' : 'Update password'}
             </button>
           </form>
         </section>
