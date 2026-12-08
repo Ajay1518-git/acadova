@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import { AuthShell, PasswordField, SubmitButton, Alert } from './AuthLayout'
-import { getAuthStyles } from './authTheme'
 import { validatePassword } from '../../lib/authValidation'
 
 const friendlyUpdateError = message => {
@@ -21,8 +20,9 @@ export default function ResetPasswordPage({
   onDone,
   onCancel,
   onRequestNewLink,
+  transitionClass,
+  embedded = false,
 }) {
-  const s = getAuthStyles(dark)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [errors, setErrors] = useState({})
@@ -62,6 +62,8 @@ export default function ResetPasswordPage({
       dark={dark}
       onToggleTheme={onToggleTheme}
       onBackToLanding={onCancel || onDone}
+      transitionClass={transitionClass}
+      embedded={embedded}
       title={success ? 'Password updated' : 'Set a new password'}
       subtitle={
         success
@@ -72,12 +74,12 @@ export default function ResetPasswordPage({
         !success && (onRequestNewLink || onCancel) ? (
           <div className="flex items-center justify-center gap-4">
             {onRequestNewLink && (
-              <button type="button" onClick={onRequestNewLink} className={`font-semibold ${s.accent}`}>
+              <button type="button" onClick={onRequestNewLink} className="font-bold text-[#0B2A3D] hover:underline">
                 Request new link
               </button>
             )}
             {onCancel && (
-              <button type="button" onClick={onCancel} className={`font-semibold ${s.accent}`}>
+              <button type="button" onClick={onCancel} className="font-bold text-[#0B2A3D] hover:underline">
                 Back to Login
               </button>
             )}
@@ -87,25 +89,25 @@ export default function ResetPasswordPage({
     >
       {success ? (
         <div className="space-y-4">
-          <Alert dark={dark} kind="success">
+          <Alert dark={false} kind="success">
             Your password has been updated successfully.
           </Alert>
           <button
             type="button"
             onClick={onDone}
-            className={`w-full rounded-xl px-4 py-3 text-sm font-semibold transition ${s.primary}`}
+            className="w-full rounded-full bg-gradient-to-r from-[#0B2A3D] via-[#104E6F] to-[#1E7EA0] px-4 py-3 text-sm font-semibold text-[#E6F8FF] shadow-[0_8px_22px_rgba(11,42,61,0.28)] transition hover:brightness-110"
           >
             Continue to ACADOVA
           </button>
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <Alert dark={dark}>{formError}</Alert>
+          <Alert dark={false}>{formError}</Alert>
           <PasswordField dark={dark} label="New password" autoComplete="new-password" value={password}
             onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" error={errors.password} />
           <PasswordField dark={dark} label="Confirm new password" autoComplete="new-password" value={confirm}
             onChange={e => setConfirm(e.target.value)} placeholder="Re-enter password" error={errors.confirm} />
-          <p className={`text-xs ${s.muted}`}>Password needs 8+ characters with a letter and a number.</p>
+          <p className="text-xs text-[#104E6F]">Password needs 8+ characters with a letter and a number.</p>
           <SubmitButton dark={dark} loading={loading} loadingText="Saving...">
             Update password
           </SubmitButton>

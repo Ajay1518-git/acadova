@@ -100,7 +100,7 @@ export default function AppShell({
 
   return (
     <div
-      className={`${themeClass} min-h-screen bg-[var(--acadova-bg)] text-[var(--acadova-fg)] md:flex`}
+      className={`${themeClass} acadova-auth-enter min-h-screen bg-[var(--acadova-bg)] text-[var(--acadova-fg)] md:flex`}
     >
       {/* DESKTOP / LAPTOP LEFT SIDEBAR */}
       <aside

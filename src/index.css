@@ -132,7 +132,6 @@
   animation: acadova-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-
 /* ACADOVA Theme Tokens */
 .acadova-theme-light {
   --acadova-bg: #EAF1F7;
@@ -245,4 +244,203 @@
 
 .acadova-sheet-up {
   animation: acadova-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Arctic Ice Tokens (Scoped to Landing & Auth Experience) */
+.acadova-auth-light {
+  --arctic-bg: #E6F8FF;
+  --arctic-surface: rgba(255, 255, 255, 0.74);
+  --arctic-fg: #0B2A3D;
+  --arctic-muted: #104E6F;
+  --arctic-accent: #1E7EA0;
+  --arctic-frost: #4DB6D6;
+  --arctic-ice: #A9E4F7;
+  --arctic-border: rgba(30, 126, 160, 0.2);
+}
+
+.acadova-auth-dark {
+  --arctic-bg: #0B2A3D;
+  --arctic-surface: rgba(16, 78, 111, 0.38);
+  --arctic-fg: #E6F8FF;
+  --arctic-muted: #A9E4F7;
+  --arctic-accent: #4DB6D6;
+  --arctic-frost: #A9E4F7;
+  --arctic-ice: #1E7EA0;
+  --arctic-border: rgba(169, 228, 247, 0.22);
+}
+
+@keyframes acadova-auth-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acadova-book-levitate {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes acadova-glow-pulse {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes acadova-slide-left {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acadova-slide-right {
+  from {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acadova-slide-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acadova-slide-back {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acadova-light-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-120%, -10%, 0) skewX(-18deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(180%, 10%, 0) skewX(-18deg);
+  }
+}
+
+@keyframes acadova-page-sheen {
+  0%, 100% {
+    transform: translate3d(-18%, -6%, 0) rotate(-6deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(18%, 6%, 0) rotate(4deg);
+    opacity: 0.75;
+  }
+}
+
+@keyframes acadova-page-turn {
+  0% {
+    transform: perspective(1800px) rotateY(0deg);
+  }
+  100% {
+    transform: perspective(1800px) rotateY(-180deg);
+  }
+}
+
+.acadova-auth-enter {
+  animation: acadova-auth-enter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-slide-left {
+  animation: acadova-slide-left 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-slide-right {
+  animation: acadova-slide-right 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-slide-forward {
+  animation: acadova-slide-forward 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-slide-back {
+  animation: acadova-slide-back 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-light-sweep {
+  animation: acadova-light-sweep 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.acadova-page-sheen {
+  animation: acadova-page-sheen 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.acadova-page-turn {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: acadova-page-turn 620ms cubic-bezier(0.36, 0.08, 0.24, 1) forwards;
+  will-change: transform;
+}
+
+.acadova-book-levitate {
+  animation: acadova-book-levitate 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.acadova-glow-pulse {
+  animation: acadova-glow-pulse 5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acadova-float-slow,
+  .acadova-float-alt,
+  .acadova-fade-up,
+  .acadova-progress-bar,
+  .acadova-sheet-up,
+  .acadova-auth-enter,
+  .acadova-slide-left,
+  .acadova-slide-right,
+  .acadova-slide-forward,
+  .acadova-slide-back,
+  .acadova-light-sweep,
+  .acadova-page-sheen,
+  .acadova-page-turn,
+  .acadova-book-levitate,
+  .acadova-glow-pulse {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -1,30 +1,43 @@
+export const ARCTIC_ICE = {
+  deep: '#0B2A3D',
+  ocean: '#104E6F',
+  cyan: '#1E7EA0',
+  frost: '#4DB6D6',
+  ice: '#A9E4F7',
+  mist: '#E6F8FF',
+}
+
 export const getAuthStyles = dark =>
   dark
     ? {
-        page: 'bg-[#151B1A] text-[#E7F0EC]',
-        card: 'bg-[#1D2724] border-[#34433D]',
-        surface: 'bg-[#222E2A] border-[#34433D]',
-        muted: 'text-[#9BAFA6]',
-        accent: 'text-[#91D9BA]',
-        border: 'border-[#34433D]',
-        primary: 'bg-[#29483D] text-[#A9E8CB] hover:bg-[#345A4B]',
+        themeClass: 'acadova-auth-dark',
+        page: 'bg-[#0B2A3D] text-[#E6F8FF]',
+        card: 'bg-[#104E6F]/40 border-[#A9E4F7]/20 backdrop-blur-xl shadow-[0_18px_50px_rgba(6,20,30,0.45)]',
+        surface: 'bg-[#0B2A3D]/60 border-[#A9E4F7]/15',
+        muted: 'text-[#A9E4F7]/75',
+        accent: 'text-[#4DB6D6]',
+        border: 'border-[#A9E4F7]/20',
+        primary:
+          'bg-gradient-to-r from-[#1E7EA0] to-[#4DB6D6] text-[#0B2A3D] font-semibold hover:brightness-110 shadow-[0_8px_24px_rgba(77,182,214,0.28)]',
         input:
-          'bg-[#151B1A] border-[#34433D] text-[#E7F0EC] placeholder:text-[#6F847A] focus:border-[#91D9BA]',
-        danger: 'border-red-400/40 bg-red-500/10 text-red-300',
-        success: 'border-[#91D9BA]/40 bg-[#91D9BA]/10 text-[#A9E8CB]',
-        pill: 'bg-[#29483D] text-[#A9E8CB]',
+          'bg-[#0B2A3D]/65 border-[#A9E4F7]/20 text-[#E6F8FF] placeholder:text-[#A9E4F7]/45 focus:border-[#4DB6D6]',
+        danger: 'border-red-400/40 bg-red-500/15 text-red-200',
+        success: 'border-[#4DB6D6]/45 bg-[#1E7EA0]/25 text-[#E6F8FF]',
+        pill: 'bg-[#1E7EA0]/35 text-[#A9E4F7] border border-[#A9E4F7]/25',
       }
     : {
-        page: 'bg-[#EAF1F7] text-[#263746]',
-        card: 'bg-white border-[#D4E1EC]',
-        surface: 'bg-[#F3F7FA] border-[#D4E1EC]',
-        muted: 'text-[#718497]',
-        accent: 'text-[#55758C]',
-        border: 'border-[#D4E1EC]',
-        primary: 'bg-[#263746] text-white hover:bg-[#3A5267]',
+        themeClass: 'acadova-auth-light',
+        page: 'bg-[#E6F8FF] text-[#0B2A3D]',
+        card: 'bg-white/75 border-[#1E7EA0]/20 backdrop-blur-xl shadow-[0_18px_50px_rgba(11,42,61,0.08)]',
+        surface: 'bg-[#E6F8FF]/70 border-[#1E7EA0]/15',
+        muted: 'text-[#104E6F]/75',
+        accent: 'text-[#1E7EA0]',
+        border: 'border-[#1E7EA0]/20',
+        primary:
+          'bg-gradient-to-r from-[#0B2A3D] to-[#104E6F] text-[#E6F8FF] font-semibold hover:brightness-110 shadow-[0_8px_24px_rgba(11,42,61,0.2)]',
         input:
-          'bg-white border-[#D4E1EC] text-[#263746] placeholder:text-[#9AABBA] focus:border-[#55758C]',
-        danger: 'border-red-300 bg-red-50 text-red-700',
-        success: 'border-[#9FC5DF] bg-[#EAF1F7] text-[#263746]',
-        pill: 'bg-[#3B5870] text-white',
+          'bg-white/85 border-[#1E7EA0]/25 text-[#0B2A3D] placeholder:text-[#104E6F]/45 focus:border-[#1E7EA0]',
+        danger: 'border-red-300 bg-red-50/90 text-red-700',
+        success: 'border-[#4DB6D6]/50 bg-[#A9E4F7]/30 text-[#0B2A3D]',
+        pill: 'bg-[#104E6F] text-[#E6F8FF]',
       }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
+import { ArrowRight, Lock, Mail } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { AuthShell, Field, PasswordField, SubmitButton, Alert } from './AuthLayout'
-import { getAuthStyles } from './authTheme'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -13,8 +13,13 @@ const friendlyError = message => {
   return message || 'Something went wrong. Please try again.'
 }
 
-export default function LoginPage({ dark, onToggleTheme, onNavigate }) {
-  const s = getAuthStyles(dark)
+export default function LoginPage({
+  dark,
+  onToggleTheme,
+  onNavigate,
+  transitionClass,
+  embedded = false,
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
@@ -47,45 +52,60 @@ export default function LoginPage({ dark, onToggleTheme, onNavigate }) {
       dark={dark}
       onToggleTheme={onToggleTheme}
       onBackToLanding={() => onNavigate('landing')}
-      title="Welcome back"
-      subtitle="Login to continue with your courses and topics."
+      activeMode="login"
+      onSwitchMode={onNavigate}
+      transitionClass={transitionClass}
+      embedded={embedded}
+      title="Welcome Back"
+      subtitle="Continue your academic journey"
       footer={
         <>
-          New to ACADOVA?{' '}
-          <button type="button" onClick={() => onNavigate('signup')} className={`font-semibold ${s.accent}`}>
-            Create an account
+          Don&apos;t have an account?{' '}
+          <button
+            type="button"
+            onClick={() => onNavigate('signup')}
+            className="font-bold text-[#0B2A3D] underline-offset-2 hover:underline"
+          >
+            Sign Up
           </button>
         </>
       }
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
         <Alert dark={dark}>{formError}</Alert>
         <Field
           dark={dark}
+          icon={Mail}
           label="Email"
           type="email"
           autoComplete="email"
           value={email}
           onChange={e => setEmail(e.target.value)}
-          placeholder="you@example.com"
+          placeholder="Enter your email"
           error={errors.email}
         />
         <PasswordField
           dark={dark}
+          icon={Lock}
           label="Password"
           autoComplete="current-password"
           value={password}
           onChange={e => setPassword(e.target.value)}
-          placeholder="Your password"
+          placeholder="Enter your password"
           error={errors.password}
         />
         <div className="text-right">
-          <button type="button" onClick={() => onNavigate('forgot')} className={`text-sm font-medium ${s.accent}`}>
-            Forgot password?
+          <button
+            type="button"
+            onClick={() => onNavigate('forgot')}
+            className="text-xs font-semibold text-[#104E6F] hover:text-[#0B2A3D] sm:text-sm"
+          >
+            Forgot Password?
           </button>
         </div>
         <SubmitButton dark={dark} loading={loading} loadingText="Logging in...">
-          Login
+          <span>Login</span>
+          <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
         </SubmitButton>
       </form>
     </AuthShell>
