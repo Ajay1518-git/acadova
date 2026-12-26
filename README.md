@@ -1,16 +1,117 @@
-# React + Vite
+# 📚 Acadova — Your Student Learning Companion
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Organize your learning. Track your progress. Make revision easier.**
 
-Currently, two official plugins are available:
+Acadova is a student-focused platform designed to make academic life more organized. It helps students manage study materials and keep track of topics taught in their current and previous classes, making learning and revision easier.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## ✨ Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- 📖 **Study Material Organization** — Keep academic resources organized.
+- 📝 **Topic Tracking** — Maintain records of topics taught by teachers.
+- 📚 **Academic History** — Keep track of topics from current and previous classes.
+- 🔄 **Cloud Integration** — Supports cloud-based functionality.
+- 🔐 **Authentication** — User authentication support.
+- 📱 **Mobile App Support** — Android app integration.
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🛠️ Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| React | Frontend development |
+| Vite | Development and build tool |
+| JavaScript | Application logic |
+| Tailwind CSS | Styling |
+| Supabase | Backend and database integration |
+| Capacitor | Android app integration |
+| Lucide React | Icons |
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js
+- npm
+- Git
+
+### Installation
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/Ajay1518-git/acadova.git
+```
+
+**2. Navigate to the project**
+
+```bash
+cd acadova
+```
+
+**3. Install dependencies**
+
+```bash
+npm install
+```
+
+**4. Configure environment variables**
+
+Use the `.env.example` file as a reference and configure the required environment variables.
+
+**5. Start the development server**
+
+```bash
+npm run dev
+```
+
+---
+
+## 📁 Project Structure
+
+```text
+acadova/
+├── android/
+├── assets/
+├── data/
+├── public/
+├── src/
+├── supabase/
+├── package.json
+└── README.md
+```
+
+---
+
+## 🎯 Project Goal
+
+The goal of Acadova is to make academic organization easier by bringing study materials and classroom learning records together in one place.
+
+---
+
+## 🔮 Future Improvements
+
+- More academic organization tools.
+- Improved learning and revision experience.
+- Additional student-focused features.
+- Further improvements to the mobile experience.
+
+---
+
+## 👨‍💻 Developer
+
+**Ajay Mishra**
+
+B.Tech Computer Science Student | Aspiring Software Developer
+
+- GitHub: [@Ajay1518-git](https://github.com/Ajay1518-git)
+
+---
+
+⭐ If you find this project interesting, consider giving it a star!
+
+**Built with curiosity and a passion for solving real-world problems.**
