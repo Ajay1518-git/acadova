@@ -17,6 +17,16 @@ Acadova is a student-focused platform designed to make academic life more organi
 
 ---
 
+## 🖥️ App Screenshots
+
+### Dashboard
+![Acadova Dashboard](./acadova-dashboard.webp)
+
+### Academic Setup & Timetable
+![Acadova Timetable](./acadova-timetable.webp)
+
+---
+
 ## 🛠️ Tech Stack
 
 | Technology | Purpose |
